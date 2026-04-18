@@ -1,0 +1,2286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automata Lab — DFA/NFA Simulator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg: #000000;
+  --panel: #0a0a0a;
+  --panel2: #111111;
+  --panel3: #181818;
+  --border: #222222;
+  --border2: #2e2e2e;
+  --accent: #c8a84b;
+  --accent-dim: #2a2010;
+  --accent2: #a08040;
+  --green: #50c878;
+  --green-dim: #0f2a18;
+  --red: #e05050;
+  --red-dim: #2a1010;
+  --yellow: #d4a017;
+  --yellow-dim: #2a1a00;
+  --cyan: #8ab4c8;
+  --text: #e0e0e0;
+  --text2: #888888;
+  --muted: #3d3d3d;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Outfit', sans-serif;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* HEADER */
+header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.logo {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+.logo span { color: var(--cyan); }
+.sub { font-size: .72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+.hdr-sep { flex: 1; }
+.mode-toggle {
+  display: flex;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.mode-btn {
+  padding: 6px 20px;
+  background: none; border: none;
+  color: var(--muted); cursor: pointer;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700; font-size: .82rem;
+  letter-spacing: .04em; transition: all .15s;
+}
+.mode-btn.active { background: var(--accent); color: #fff; }
+
+/* LAYOUT */
+.app { display: flex; flex: 1; min-height: 0; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 290px; min-width: 290px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  order: 2;
+}
+.sec { border-bottom: 1px solid var(--border); padding: 13px 15px; }
+.sec-title {
+  font-size: .63rem; font-weight: 700;
+  color: var(--muted); letter-spacing: .14em;
+  text-transform: uppercase; margin-bottom: 10px;
+}
+.inp {
+  width: 100%;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  color: var(--text); border-radius: 7px;
+  padding: 7px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .8rem; outline: none;
+  transition: border .15s;
+}
+.inp:focus { border-color: var(--accent); }
+select.inp { cursor: pointer; }
+.row { display: flex; gap: 5px; margin-bottom: 7px; }
+.row:last-child { margin-bottom: 0; }
+
+.btn {
+  display: inline-flex; align-items: center;
+  justify-content: center; gap: 5px;
+  padding: 7px 13px; border-radius: 7px;
+  border: none; cursor: pointer;
+  font-family: 'Outfit', sans-serif;
+  font-size: .81rem; font-weight: 600;
+  transition: all .14s; white-space: nowrap;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #3b7ef0; }
+.btn-green   { background: var(--green-dim); color: #4ade80; border: 1px solid #166534; }
+.btn-green:hover { background: #166534; }
+.btn-yellow  { background: var(--yellow-dim); color: #fde68a; border: 1px solid #92400e; }
+.btn-yellow:hover { background: #92400e; }
+.btn-red     { background: var(--red-dim); color: #fca5a5; border: 1px solid #991b1b; }
+.btn-red:hover { background: #991b1b; }
+.btn-ghost   { background: var(--panel2); color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { background: var(--panel3); border-color: var(--border2); }
+.btn-cyan    { background: rgba(6,182,212,0.15); color: var(--cyan); border: 1px solid rgba(6,182,212,0.35); }
+.btn-cyan:hover { background: rgba(6,182,212,0.25); }
+.btn-full { width: 100%; }
+.btn-sm { padding: 6px 10px; font-size: .75rem; }
+.btn:disabled { opacity: .32; cursor: not-allowed; pointer-events: none; }
+
+/* ── QUICK GENERATE PANEL ── */
+.quick-gen-panel {
+  background: linear-gradient(135deg, rgba(200,168,75,0.05) 0%, rgba(200,168,75,0.02) 100%);
+  border: 1px solid rgba(200,168,75,0.18);
+  border-radius: 10px;
+  padding: 11px 12px;
+  margin-bottom: 8px;
+}
+.quick-gen-title {
+  font-size: .6rem; font-weight: 800; color: var(--accent);
+  letter-spacing: .14em; text-transform: uppercase; margin-bottom: 9px;
+  display: flex; align-items: center; gap: 6px;
+}
+.quick-gen-title::before {
+  content: '';
+}
+.quick-gen-row {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 7px;
+}
+.quick-gen-row:last-child { margin-bottom: 0; }
+.qg-label {
+  font-size: .65rem; color: var(--text2);
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap; min-width: 52px;
+}
+.qg-num {
+  width: 56px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  color: var(--text); border-radius: 6px;
+  padding: 5px 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .8rem; outline: none;
+  transition: border .15s; text-align: center;
+}
+.qg-num:focus { border-color: var(--accent); }
+.qg-preview {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .62rem; color: var(--muted);
+  flex: 1; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-box {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 120px; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  margin-top: 6px;
+}
+.list-item {
+  display: flex; align-items: center; gap: 5px;
+  background: var(--panel2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 9px;
+  font-size: .76rem; font-family: 'JetBrains Mono', monospace;
+}
+.list-item .nm { flex: 1; font-weight: 700; color: var(--accent); }
+.tag {
+  font-size: .56rem; padding: 2px 6px;
+  border-radius: 3px; font-weight: 800; letter-spacing: .05em;
+}
+.tag-s { background: var(--accent-dim); color: #d4b866; }
+.tag-a { background: var(--green-dim); color: #86efac; }
+.del-x {
+  background: none; border: none; color: var(--muted);
+  cursor: pointer; font-size: .9rem; line-height: 1;
+  padding: 0 2px; transition: color .12s;
+}
+.del-x:hover { color: var(--red); }
+
+/* MAIN */
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; order: 1; }
+
+/* CANVAS */
+.canvas-wrap {
+  flex: 1; position: relative; overflow: hidden;
+  background: radial-gradient(ellipse at 55% 45%, #0d0d0d 0%, var(--bg) 72%);
+}
+#cvs { width: 100%; height: 100%; display: block; }
+
+.place-badge {
+  display: none; position: absolute; top: 10px; left: 12px;
+  background: var(--accent-dim); color: #d4b866; border: 1px solid #1e3a6e;
+  border-radius: 7px; padding: 6px 14px;
+  font-size: .72rem; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+  animation: pulseborder2 1s ease-in-out infinite;
+}
+@keyframes pulseborder2 {
+  0%,100% { border-color:#1e3a6e; box-shadow:none; }
+  50%      { border-color:#4f8ef7; box-shadow:0 0 8px rgba(79,142,247,.4); }
+}
+
+.canvas-tip {
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+  font-size: .64rem; color: var(--muted); font-family: 'JetBrains Mono', monospace;
+  background: rgba(8,11,18,.82); padding: 3px 12px;
+  border-radius: 20px; border: 1px solid var(--border);
+  pointer-events: none; white-space: nowrap;
+}
+.del-badge {
+  display: none; position: absolute; top: 10px; right: 12px;
+  background: var(--red-dim); color: #fca5a5; border: 1px solid #991b1b;
+  border-radius: 7px; padding: 6px 14px;
+  font-size: .72rem; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+  animation: pulseborder 1s ease-in-out infinite;
+}
+@keyframes pulseborder {
+  0%,100% { border-color:#991b1b; box-shadow:none; }
+  50%      { border-color:#ef4444; box-shadow:0 0 8px rgba(239,68,68,.4); }
+}
+
+/* TRANSITION TABLE OVERLAY */
+#trans-table-panel {
+  position: absolute; top: 12px; left: 12px;
+  width: 300px; max-height: calc(100% - 24px);
+  background: rgba(13, 19, 36, 0.94);
+  border: 1px solid var(--border2); border-radius: 12px;
+  display: flex; flex-direction: column;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(79,142,247,0.08);
+  z-index: 100; overflow: hidden;
+  animation: slideInPanel .25s cubic-bezier(.175,.885,.32,1.275);
+}
+@keyframes slideInPanel {
+  from { opacity: 0; transform: translateX(-20px) scale(.96); }
+  to   { opacity: 1; transform: translateX(0)   scale(1);    }
+}
+.ttp-header {
+  display: flex; align-items: center; gap: 7px;
+  padding: 10px 13px 9px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.ttp-title {
+  font-family: 'JetBrains Mono', monospace; font-size: .7rem; font-weight: 800;
+  color: var(--accent); letter-spacing: .12em; text-transform: uppercase; flex: 1;
+}
+.ttp-mode-tag {
+  font-size: .54rem; font-weight: 800; letter-spacing: .08em;
+  padding: 2px 8px; border-radius: 4px;
+  background: var(--accent-dim); color: #d4b866; border: 1px solid #1e3a6e;
+}
+.ttp-input-info {
+  padding: 7px 13px 6px; border-bottom: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace; font-size: .64rem;
+  color: var(--muted); display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+}
+.ttp-input-str { color: var(--yellow); font-weight: 700; letter-spacing: .06em; }
+.ttp-scroll {
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  flex: 1; min-height: 0;
+}
+.ttp-table {
+  width: 100%; border-collapse: collapse;
+  font-family: 'JetBrains Mono', monospace; font-size: .7rem;
+}
+.ttp-table th {
+  position: sticky; top: 0; background: #0a0a0a;
+  color: var(--muted); font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; padding: 7px 11px; text-align: center;
+  border-bottom: 1px solid var(--border2); font-size: .62rem; z-index: 2;
+}
+.ttp-table th:first-child { text-align: left; }
+.ttp-table td {
+  padding: 6px 11px; text-align: center;
+  border-bottom: 1px solid rgba(28,37,64,0.6); color: var(--text2);
+  transition: background .18s, color .18s;
+}
+.ttp-table td:first-child { text-align: left; font-weight: 700; }
+.ttp-table tr:last-child td { border-bottom: none; }
+.ttp-state-cell { display: flex; align-items: center; gap: 5px; }
+.ttp-start-dot {
+  display: inline-block; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--accent); flex-shrink: 0;
+}
+.ttp-accept-ring {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--green);
+  font-size: .62rem; color: #4ade80; font-weight: 800; flex-shrink: 0;
+}
+.ttp-normal-box {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--border2);
+  font-size: .6rem; color: var(--muted); flex-shrink: 0;
+}
+.ttp-cell-val { color: var(--text2); font-size: .69rem; }
+.ttp-cell-dead { color: var(--muted); font-style: italic; }
+.ttp-table tr.ttp-row-active td { background: rgba(245,158,11,0.1); color: var(--yellow); }
+.ttp-table tr.ttp-row-active td:first-child { color: var(--yellow); }
+.ttp-table tr.ttp-row-accepted td { background: rgba(34,197,94,0.08); color: #4ade80; }
+.ttp-table tr.ttp-row-accepted td:first-child { color: #4ade80; }
+.ttp-table tr.ttp-row-rejected td { background: rgba(239,68,68,0.08); color: #fca5a5; }
+.ttp-table tr.ttp-row-rejected td:first-child { color: #fca5a5; }
+.ttp-cell-highlight {
+  background: rgba(245,158,11,0.22) !important; color: var(--yellow) !important;
+  font-weight: 700 !important; border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(245,158,11,0.4);
+}
+.ttp-table td.ttp-editable { cursor: pointer; position: relative; }
+.ttp-table td.ttp-editable:hover { background: rgba(79,142,247,0.07); }
+.ttp-table td.ttp-editable:hover::after {
+  content: '✎'; position: absolute; top: 2px; right: 3px;
+  font-size: .5rem; color: var(--muted); opacity: 0.7; pointer-events: none;
+}
+.ttp-table td.ttp-editing {
+  background: rgba(79,142,247,0.12) !important;
+  box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 3px;
+}
+.ttp-footer {
+  padding: 7px 13px; border-top: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace; font-size: .59rem;
+  color: var(--muted); display: flex; gap: 12px; flex-shrink: 0;
+}
+.ttp-legend-item { display: flex; align-items: center; gap: 4px; }
+.ttp-leg-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── INLINE CELL EDITOR (inside table cell) ── */
+.ttp-inline-editor {
+  position: fixed;
+  z-index: 9500;
+  background: var(--panel);
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.75), 0 0 0 1px rgba(79,142,247,0.18);
+  min-width: 260px;
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+  animation: popupIn .18s cubic-bezier(.175,.885,.32,1.275);
+}
+.ttp-inline-editor.open { display: flex; }
+@keyframes popupIn {
+  from { opacity:0; transform:scale(.88) translateY(-6px); }
+  to   { opacity:1; transform:scale(1) translateY(0); }
+}
+.tie-header {
+  padding: 9px 12px 8px;
+  background: linear-gradient(135deg, #131313, #0a0a0a);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 7px;
+}
+.tie-title {
+  font-family: 'JetBrains Mono', monospace; font-size: .69rem; font-weight: 800;
+  color: var(--accent); letter-spacing: .07em; flex: 1;
+}
+.tie-ctx {
+  font-family: 'JetBrains Mono', monospace; font-size: .62rem; color: var(--cyan); font-weight: 600;
+}
+.tie-close {
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  font-size: .95rem; line-height: 1; padding: 0 2px; transition: color .12s;
+}
+.tie-close:hover { color: var(--red); }
+.tie-body { padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+.tie-hint {
+  font-size: .6rem; color: var(--muted);
+  font-family: 'JetBrains Mono', monospace; line-height: 1.55;
+}
+.tie-hint b { color: var(--text2); }
+
+/* Token (chip) input row */
+.tie-token-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  background: var(--panel2); border: 1.5px solid var(--border);
+  border-radius: 7px; padding: 5px 8px; min-height: 36px;
+  cursor: text; transition: border .15s;
+}
+.tie-token-row:focus-within { border-color: var(--accent); }
+.tie-token {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: var(--accent-dim); color: #d4b866;
+  border: 1px solid #1e3a6e; border-radius: 5px;
+  padding: 2px 7px 2px 8px;
+  font-family: 'JetBrains Mono', monospace; font-size: .71rem; font-weight: 700;
+  animation: chipIn .12s ease;
+}
+@keyframes chipIn { from{opacity:0;transform:scale(.7)} to{opacity:1;transform:scale(1)} }
+.tie-token-del {
+  background: none; border: none; color: #60a5fa; cursor: pointer;
+  font-size: .78rem; line-height: 1; padding: 0; transition: color .1s;
+}
+.tie-token-del:hover { color: var(--red); }
+.tie-token-input {
+  background: none; border: none; outline: none;
+  color: var(--text); font-family: 'JetBrains Mono', monospace;
+  font-size: .74rem; min-width: 50px; flex: 1; caret-color: var(--accent);
+}
+
+/* Autocomplete dropdown */
+.tie-autocomplete {
+  position: fixed; background: var(--panel2);
+  border: 1px solid var(--border2); border-radius: 7px;
+  overflow: hidden; z-index: 9999; min-width: 140px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.55); display: none;
+}
+.tie-autocomplete.open { display: block; }
+.tie-ac-item {
+  padding: 7px 12px; font-family: 'JetBrains Mono', monospace;
+  font-size: .74rem; color: var(--text2); cursor: pointer;
+  transition: background .1s, color .1s; display: flex; align-items: center; gap: 7px;
+}
+.tie-ac-item:hover, .tie-ac-item.focused { background: var(--accent-dim); color: #d4b866; }
+.tie-ac-tag { font-size: .5rem; padding: 1px 4px; border-radius: 3px; font-weight: 800; }
+
+/* Quick state selector */
+.tie-state-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+.tie-state-btn {
+  padding: 4px 9px; border-radius: 5px;
+  background: var(--panel2); color: var(--text2);
+  border: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace; font-size: .7rem; font-weight: 700;
+  cursor: pointer; transition: all .12s;
+}
+.tie-state-btn:hover { background: var(--accent-dim); color: #d4b866; border-color: #1e3a6e; }
+.tie-state-btn.selected { background: var(--accent-dim); color: #d4b866; border-color: var(--accent); }
+.tie-state-btn.is-accept { border-color: #166534; }
+.tie-state-btn.is-start  { border-color: #1e4a8e; }
+
+.tie-footer {
+  display: flex; gap: 5px; padding: 8px 12px 10px; border-top: 1px solid var(--border);
+}
+.tie-btn-apply {
+  flex: 1; padding: 7px 10px; border-radius: 6px;
+  background: var(--accent); color: #fff; border: none;
+  font-family: 'Outfit', sans-serif; font-size: .77rem; font-weight: 700;
+  cursor: pointer; transition: background .14s;
+}
+.tie-btn-apply:hover { background: #3b7ef0; }
+.tie-btn-clear {
+  padding: 7px 10px; border-radius: 6px; background: var(--red-dim); color: #fca5a5;
+  border: 1px solid #991b1b; font-family: 'Outfit', sans-serif;
+  font-size: .77rem; font-weight: 700; cursor: pointer; transition: background .14s;
+}
+.tie-btn-clear:hover { background: #991b1b; }
+.tie-btn-cancel {
+  padding: 7px 10px; border-radius: 6px; background: var(--panel2); color: var(--text2);
+  border: 1px solid var(--border); font-family: 'Outfit', sans-serif;
+  font-size: .77rem; font-weight: 700; cursor: pointer; transition: background .14s;
+}
+.tie-btn-cancel:hover { background: var(--panel3); }
+
+@keyframes cellFlash {
+  0%   { background: rgba(79,142,247,0.35); }
+  100% { background: transparent; }
+}
+.ttp-cell-flash { animation: cellFlash .55s ease forwards; }
+
+#ttp-toast {
+  position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: #111111; border: 1px solid #2e2e2e;
+  border-radius: 9px; padding: 8px 20px;
+  font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: var(--text2);
+  pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s;
+  z-index: 9998; white-space: nowrap;
+}
+#ttp-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── Symbol header editing ── */
+.ttp-table th.ttp-sym-hdr { cursor: pointer; position: relative; }
+.ttp-table th.ttp-sym-hdr:hover { background: rgba(6,182,212,0.08); }
+.ttp-table th.ttp-sym-hdr:hover::after {
+  content: '✎'; position: absolute; top: 2px; right: 3px;
+  font-size: .48rem; color: var(--muted); opacity: 0.7; pointer-events: none;
+}
+.ttp-table th.ttp-sym-editing {
+  background: rgba(6,182,212,0.12) !important;
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
+}
+#sym-editor-popup {
+  position: fixed; z-index: 8100; display: none; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--border2); border-radius: 10px;
+  box-shadow: 0 10px 36px rgba(0,0,0,0.7), 0 0 0 1px rgba(6,182,212,0.12);
+  min-width: 220px; overflow: hidden;
+  animation: popupIn .18s cubic-bezier(.175,.885,.32,1.275);
+}
+#sym-editor-popup.open { display: flex; }
+.sep-header {
+  padding: 9px 13px 8px; background: linear-gradient(135deg,#0d0d0d,#111111);
+  border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 7px;
+}
+.sep-title { font-family:'JetBrains Mono',monospace; font-size:.7rem; font-weight:800; color:var(--cyan); letter-spacing:.06em; flex:1; }
+.sep-ctx   { font-family:'JetBrains Mono',monospace; font-size:.62rem; color:var(--muted); }
+.sep-close { background:none; border:none; color:var(--muted); cursor:pointer; font-size:.95rem; line-height:1; padding:0 2px; transition:color .12s; }
+.sep-close:hover { color:var(--red); }
+.sep-body { padding:11px 13px 8px; display:flex; flex-direction:column; gap:7px; }
+.sep-label { font-size:.58rem; font-weight:700; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; }
+.sep-input {
+  width:100%; background:var(--panel2); border:1px solid var(--border);
+  color:var(--text); border-radius:7px; padding:7px 10px;
+  font-family:'JetBrains Mono',monospace; font-size:.9rem; outline:none;
+  transition:border .15s; text-align:center; letter-spacing:.08em;
+}
+.sep-input:focus { border-color:var(--cyan); }
+.sep-hint { font-size:.59rem; color:var(--muted); font-family:'JetBrains Mono',monospace; line-height:1.5; }
+.sep-footer { display:flex; gap:5px; padding:8px 13px 10px; border-top:1px solid var(--border); }
+.sep-btn-apply { flex:1; padding:7px 10px; border-radius:6px; background:var(--cyan); color:#fff; border:none; font-family:'Outfit',sans-serif; font-size:.77rem; font-weight:700; cursor:pointer; transition:background .14s; }
+.sep-btn-apply:hover { background:#0891b2; }
+.sep-btn-cancel { padding:7px 10px; border-radius:6px; background:var(--panel2); color:var(--text2); border:1px solid var(--border); font-family:'Outfit',sans-serif; font-size:.77rem; font-weight:700; cursor:pointer; transition:background .14s; }
+.sep-btn-cancel:hover { background:var(--panel3); }
+
+/* Input Alphabet sidebar section */
+.alpha-chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.alpha-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--panel3); color: var(--cyan);
+  border: 1px solid var(--border2); border-radius: 5px;
+  padding: 3px 9px 3px 10px;
+  font-family: 'JetBrains Mono', monospace; font-size: .74rem; font-weight: 700;
+}
+.alpha-chip-del {
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  font-size: .85rem; line-height: 1; padding: 0 1px; transition: color .12s;
+}
+.alpha-chip-del:hover { color: var(--red); }
+
+/* BOTTOM */
+.bottom {
+  border-top: 1px solid var(--border); background: var(--panel);
+  padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0;
+}
+.ctrl-bar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.ctrl-grp {
+  display: flex; align-items: center; gap: 4px;
+  background: var(--panel2); border: 1px solid var(--border);
+  border-radius: 9px; padding: 4px 6px;
+}
+.spd { display: flex; align-items: center; gap: 7px; font-size: .74rem; color: var(--muted); }
+.spd input[type=range] { accent-color: var(--accent); width: 90px; cursor: pointer; }
+.step-ctr { font-family: 'JetBrains Mono', monospace; font-size: .74rem; color: var(--muted); white-space: nowrap; }
+.result-badge {
+  padding: 6px 18px; border-radius: 8px; display: none;
+  font-weight: 800; font-size: .92rem; letter-spacing: .05em;
+  animation: pop .35s cubic-bezier(.175,.885,.32,1.275); white-space: nowrap;
+}
+.result-badge.accepted { display:inline-flex; background: var(--green-dim); color:#4ade80; border:1px solid #166534; }
+.result-badge.rejected { display:inline-flex; background: var(--red-dim);   color:#fca5a5; border:1px solid #991b1b; }
+@keyframes pop { from{opacity:0;transform:scale(.7)} to{opacity:1;transform:scale(1)} }
+.info-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.str-box {
+  display: flex; align-items: center; gap: 2px;
+  background: var(--panel2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 14px;
+  font-family: 'JetBrains Mono', monospace; min-height: 52px; min-width: 180px; flex-wrap: wrap;
+}
+.ch {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 34px; border-radius: 5px;
+  font-size: 1.22rem; font-weight: 700; color: var(--muted);
+  position: relative; transition: background .2s, color .2s, transform .22s, box-shadow .22s;
+}
+.ch.done { color: #334155; }
+.ch.active { background: var(--accent); color: #fff; transform: scale(1.18); box-shadow: 0 0 18px rgba(79,142,247,.6); }
+.ch-ptr {
+  position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+  color: var(--yellow); font-size: .65rem;
+  animation: ptr .5s ease-in-out infinite alternate; pointer-events: none;
+}
+@keyframes ptr { from{top:-14px} to{top:-10px} }
+.tr-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 15px; min-width: 220px; }
+.tr-lbl { font-size: .6rem; color: var(--muted); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 3px; }
+.tr-val { font-size: 1rem; font-weight: 700; color: var(--accent); }
+.log-box {
+  background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+  font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: var(--text2);
+  max-height: 42px; overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+  flex: 1; min-width: 140px; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.log-e { display: inline; margin-right: 10px; }
+.log-e.cur  { color: var(--yellow); font-weight: 700; }
+.log-e.ok   { color: var(--green); }
+.log-e.dead { color: var(--red); }
+
+/* Regex panel */
+.regex-panel { background: var(--panel2); border: 1px solid var(--border2); border-radius: 9px; padding: 11px 12px; margin-top: 4px; }
+.regex-info { font-size: .67rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; line-height: 1.65; margin-top: 7px; }
+.regex-info b { color: var(--text2); }
+.regex-steps-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 9000; align-items: center; justify-content: center; }
+.regex-steps-modal.open { display: flex; }
+.rsm-box {
+  background: var(--panel); border: 1px solid var(--border2); border-radius: 12px; padding: 22px 24px;
+  max-width: 500px; width: 90%; max-height: 70vh; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.rsm-title { font-family: 'JetBrains Mono', monospace; font-size: .98rem; font-weight: 800; color: var(--accent); margin-bottom: 13px; }
+.rsm-step { font-size: .76rem; font-family: 'JetBrains Mono', monospace; color: var(--text2); padding: 6px 0; border-bottom: 1px solid var(--border); }
+.rsm-step:last-child { border: none; }
+.rsm-step b { color: var(--cyan); }
+
+/* P2 FEATURE: Click-to-Place Mode & SVG dot animation */
+#p2-dot-svg { position: absolute; inset: 0; pointer-events: none; z-index: 20; width: 100%; height: 100%; }
+
+/* Tooltip */
+#tip {
+  position: fixed; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 7px; padding: 5px 11px; font-size: .72rem;
+  font-family: 'JetBrains Mono', monospace; pointer-events: none; z-index: 999; display: none; color: var(--text);
+}
+
+/* Canvas overlay */
+#canvas-str-overlay {
+  position: absolute; bottom: 12px; left: 12px; width: 300px; z-index: 110;
+  display: none; flex-direction: column; gap: 0; pointer-events: none;
+  border-radius: 12px; background: rgba(13, 19, 36, 0.94); border: 1px solid var(--border2);
+  backdrop-filter: blur(10px); box-shadow: 0 8px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(79,142,247,0.08); overflow: hidden;
+}
+#canvas-str-overlay.active { display: flex; }
+.cso-header { display: flex; align-items: center; gap: 7px; padding: 9px 13px 8px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.cso-title { font-family: 'JetBrains Mono', monospace; font-size: .65rem; font-weight: 800; color: var(--accent); letter-spacing: .12em; text-transform: uppercase; flex: 1; }
+.cso-body { padding: 10px 13px 11px; display: flex; flex-direction: column; gap: 9px; }
+.cso-label { font-size: .57rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
+.cso-str-box { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; background: rgba(8,11,18,0.6); border: 1px solid var(--border); border-radius: 8px; padding: 9px 13px; min-height: 54px; }
+.cso-tr-row { display: flex; flex-direction: column; gap: 2px; }
+.cso-tr-lbl { font-size: .57rem; color: var(--muted); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+.cso-tr-val { font-size: 1rem; font-weight: 700; color: var(--accent); font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Automata<span>Lab</span></div>
+    <div class="sub">DFA / NFA Interactive Simulator</div>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="dfa-btn" onclick="setMode('DFA')">DFA</button>
+    <button class="mode-btn"        id="nfa-btn" onclick="setMode('NFA')">NFA</button>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="canvas-wrap" id="cwrap">
+      <svg id="cvs" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr"     markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#c8a84b"/></marker>
+          <marker id="arr-act" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#f59e0b"/></marker>
+          <marker id="arr-ok"  markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#22c55e"/></marker>
+          <marker id="arr-bad" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#ef4444"/></marker>
+          <filter id="glow"  x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="glow2" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <g id="el"></g><g id="nl"></g><g id="dot-layer"></g>
+      </svg>
+      <svg id="p2-dot-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+      <!-- TRANSITION TABLE PANEL -->
+      <div id="trans-table-panel">
+        <div class="ttp-header">
+          <span class="ttp-title">δ Transition Table</span>
+          <span class="ttp-mode-tag" id="ttp-mode-tag">DFA</span>
+        </div>
+        <div class="ttp-input-info" id="ttp-input-info" style="display:none">
+          <span>Input:</span><span class="ttp-input-str" id="ttp-input-str"></span>
+        </div>
+        <div class="ttp-scroll">
+          <table class="ttp-table" id="ttp-table">
+            <thead id="ttp-thead"></thead>
+            <tbody id="ttp-tbody"></tbody>
+          </table>
+        </div>
+        <div class="ttp-footer">
+          <div class="ttp-legend-item"><div class="ttp-leg-dot" style="background:var(--accent)"></div><span>→ start</span></div>
+          <div class="ttp-legend-item"><div class="ttp-leg-dot" style="background:var(--green)"></div><span>◎ accept</span></div>
+          <div class="ttp-legend-item"><div class="ttp-leg-dot" style="background:var(--yellow)"></div><span>active</span></div>
+          <div class="ttp-legend-item" style="margin-left:auto"><span style="color:var(--accent);font-size:.56rem">✎ dbl-click cell</span></div>
+        </div>
+      </div>
+
+      <div class="place-badge" id="place-badge">📍 CLICK-TO-PLACE — click canvas to drop state</div>
+      <div class="canvas-tip" id="ctip">Double-click canvas to add state · Drag to reposition · Or use ➕ Place Mode</div>
+      <div class="del-badge" id="del-badge">🗑 DELETE MODE — click any state to remove it</div>
+
+      <div id="canvas-str-overlay">
+        <div class="cso-header"><span class="cso-title">▶ Simulation</span></div>
+        <div class="cso-body">
+          <div>
+            <div class="cso-label">Input String</div>
+            <div class="cso-str-box" id="cso-str-box"><span style="color:var(--muted);font-size:.76rem;font-family:'JetBrains Mono',monospace">—</span></div>
+          </div>
+          <div class="cso-tr-row">
+            <div class="cso-tr-lbl">Current Transition δ</div>
+            <div class="cso-tr-val" id="cso-tr-val">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM -->
+    <div class="bottom">
+      <div class="ctrl-bar">
+        <input class="inp" id="input-str" placeholder="Input string e.g. 0110" style="width:170px" onkeydown="if(event.key==='Enter')startAutoRun()">
+        <div class="ctrl-grp">
+          <button class="btn btn-green btn-sm"  id="btn-run"  onclick="startAutoRun()" title="Auto-run full simulation">▶ Auto Run</button>
+          <button class="btn btn-yellow btn-sm" id="btn-init" onclick="initSim()"      title="Load string for manual stepping">⏺ Start</button>
+        </div>
+        <div class="ctrl-grp">
+          <button class="btn btn-ghost btn-sm" id="btn-prev"  onclick="stepBack()"    disabled>◀ Prev</button>
+          <button class="btn btn-ghost btn-sm" id="btn-next"  onclick="stepForward()" disabled>Next ▶</button>
+          <button class="btn btn-ghost btn-sm" id="btn-pause" onclick="togglePause()" disabled style="min-width:86px">⏸ Pause</button>
+        </div>
+        <button class="btn btn-red btn-sm" id="btn-reset" onclick="resetSim()">↺ Reset</button>
+        <div class="spd">
+          <span>Speed</span>
+          <input type="range" id="speed" min="150" max="2000" value="850" step="50" oninput="onSpeedChange()">
+          <span id="spd-lbl">1.0×</span>
+        </div>
+        <div class="step-ctr" id="step-ctr">—</div>
+        <div class="result-badge" id="result-badge"></div>
+      </div>
+      <div class="info-row">
+        <!-- str-box kept hidden: JS (buildStrBox/updateStrBox/resetSim) still references it -->
+        <div id="str-box" style="display:none"></div>
+        <div class="tr-box">
+          <div class="tr-lbl">Transition Function δ</div>
+          <div class="tr-val" id="tr-val">—</div>
+        </div>
+        <div class="log-box" id="log-box"><span style="color:var(--muted)">simulation log will appear here</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR RIGHT -->
+  <div class="sidebar">
+
+    <!-- QUICK GENERATE -->
+    <div class="sec">
+      <div class="sec-title">Quick Generate</div>
+      <div class="quick-gen-panel">
+        <div class="quick-gen-title">Auto-create States &amp; Symbols</div>
+
+        <!-- States count -->
+        <div class="quick-gen-row">
+          <span class="qg-label">States</span>
+          <input class="qg-num" type="number" id="qg-states" min="1" max="26" value="3"
+                 oninput="updateQGPreview()">
+          <span class="qg-preview" id="qg-states-preview">q0, q1, q2</span>
+        </div>
+
+        <!-- Symbols count -->
+        <div class="quick-gen-row">
+          <span class="qg-label">Symbols</span>
+          <input class="qg-num" type="number" id="qg-symbols" min="1" max="26" value="2"
+                 oninput="updateQGPreview()">
+          <span class="qg-preview" id="qg-symbols-preview">a, b</span>
+        </div>
+
+        <!-- Symbol set selector -->
+        <div class="quick-gen-row" style="gap:5px;align-items:center">
+          <span class="qg-label">Set</span>
+          <div style="display:flex;flex:1;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--panel2)">
+            <button id="qg-symset-alpha"
+              onclick="setQGSymSet('alpha')"
+              style="flex:1;padding:5px 4px;border:none;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:.67rem;font-weight:700;background:var(--accent);color:#fff;transition:all .13s;letter-spacing:.03em">a, b, c…</button>
+            <button id="qg-symset-num"
+              onclick="setQGSymSet('num')"
+              style="flex:1;padding:5px 4px;border:none;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:.67rem;font-weight:700;background:transparent;color:var(--muted);transition:all .13s;letter-spacing:.03em">0, 1, 2…</button>
+          </div>
+        </div>
+
+        <div class="quick-gen-row" style="margin-top:4px">
+          <button class="btn btn-cyan btn-full btn-sm" onclick="quickGenerate()" style="font-size:.74rem">
+            Generate
+          </button>
+          <button class="btn btn-ghost btn-sm" onclick="clearAll()" style="font-size:.74rem;flex-shrink:0" title="Clear everything">✕ Clear</button>
+        </div>
+        <div style="font-size:.58rem;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:5px;line-height:1.5">
+          Generates states q0…qN and symbols from the selected set. Sets q0 as start state.
+        </div>
+      </div>
+    </div>
+
+    <!-- ADD STATE -->
+    <div class="sec">
+      <div class="sec-title">Add State</div>
+      <div class="row">
+        <input class="inp" id="sname" placeholder="q0" style="flex:1" onkeydown="if(event.key==='Enter')addState()">
+        <button class="btn btn-primary btn-sm" onclick="addState()">＋ Add</button>
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost btn-full btn-sm" id="place-mode-btn" onclick="togglePlaceMode()">📍 Click-to-Place Mode</button>
+      </div>
+      <div class="row">
+        <select class="inp" id="start-sel" onchange="setStart()">
+          <option value="">Set Start State</option>
+        </select>
+      </div>
+      <div class="row">
+        <select class="inp" id="accept-sel" onchange="toggleAccept()">
+          <option value="">Toggle Accept State</option>
+        </select>
+      </div>
+      <div class="list-box" id="state-list"></div>
+    </div>
+
+    <!-- INPUT ALPHABET -->
+    <div class="sec">
+      <div class="sec-title">Input Alphabet (Σ)</div>
+      <div class="row">
+        <input class="inp" id="alpha-inp" placeholder="Symbol e.g. 0, a, ε" style="flex:1" onkeydown="if(event.key==='Enter')addAlphaSymbol()">
+        <button class="btn btn-primary btn-sm" onclick="addAlphaSymbol()">＋ Add</button>
+      </div>
+      <div class="alpha-chip-row" id="alpha-chip-row">
+        <span style="color:var(--muted);font-size:.68rem;font-family:'JetBrains Mono',monospace">No symbols yet</span>
+      </div>
+    </div>
+
+    <!-- ADD TRANSITION -->
+    <div class="sec">
+      <div class="sec-title">Add Transition</div>
+      <div class="row">
+        <select class="inp" id="from-sel"><option value="">From</option></select>
+        <select class="inp" id="to-sel"  ><option value="">To</option></select>
+      </div>
+      <div class="row">
+        <input class="inp" id="sym-inp" placeholder="Symbol (ε for NFA)" style="flex:1">
+        <button class="btn btn-primary btn-sm" onclick="addTransition()">→</button>
+      </div>
+      <div class="list-box" id="trans-list"></div>
+    </div>
+
+    <!-- REGEX -->
+    <div class="sec">
+      <div class="sec-title">⚗ Regex → Automaton</div>
+      <div class="regex-panel">
+        <div class="row">
+          <input class="inp" id="regex-inp" placeholder="e.g. (a+b)*abb" style="flex:1" onkeydown="if(event.key==='Enter')buildFromRegex('NFA')">
+        </div>
+        <div class="row">
+          <button class="btn btn-primary btn-sm" style="flex:1" onclick="buildFromRegex('NFA')">→ Build NFA</button>
+          <button class="btn btn-green btn-sm"   style="flex:1" onclick="buildFromRegex('DFA')">→ Build DFA</button>
+        </div>
+        <div class="regex-info">
+          <b>Operators:</b><br>
+          <b>·</b> = concat &nbsp; <b>+</b> = union<br>
+          <b>*</b> = Kleene star &nbsp; <b>()</b> = group<br>
+          <b>ε</b> = empty string literal
+        </div>
+      </div>
+    </div>
+
+    <!-- NFA → DFA CONVERSION -->
+    <div class="sec" id="nfa-convert-sec" style="display:none">
+      <div class="sec-title">⚡ NFA → DFA</div>
+      <div style="background:linear-gradient(135deg,rgba(200,168,75,0.08) 0%,rgba(200,168,75,0.04) 100%);border:1px solid rgba(200,168,75,0.25);border-radius:10px;padding:11px 12px;margin-bottom:8px">
+        <div style="font-size:.6rem;font-weight:800;color:#c8a84b;letter-spacing:.12em;text-transform:uppercase;margin-bottom:7px;display:flex;align-items:center;gap:6px">
+          ✦ Subset Construction
+        </div>
+        <div style="font-size:.63rem;color:var(--text2);font-family:'JetBrains Mono',monospace;line-height:1.6;margin-bottom:9px">
+          Your NFA is ready! Convert it to an equivalent DFA using the powerset (subset) construction algorithm.
+        </div>
+        <button class="btn btn-full btn-sm" id="nfa-to-dfa-btn" onclick="convertNFAtoDFA()"
+          style="background:linear-gradient(135deg,#a08040,#c8a84b);color:#fff;border:none;font-size:.78rem;font-weight:700;letter-spacing:.04em;box-shadow:0 2px 12px rgba(124,58,237,0.35)">
+          ⚡ Convert NFA → DFA
+        </button>
+      </div>
+    </div>
+
+    <!-- CANVAS ACTIONS -->
+    <div class="sec">
+      <div class="sec-title">Canvas Actions</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn btn-yellow btn-full btn-sm" id="del-mode-btn" onclick="toggleDeleteMode()">🗑 Delete State Mode</button>
+        <button class="btn btn-red btn-full btn-sm" onclick="clearAll()">✕ Clear Everything</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- INLINE CELL EDITOR POPUP -->
+<div class="ttp-inline-editor" id="tie-popup">
+  <div class="tie-header">
+    <span class="tie-title">Edit Transition</span>
+    <span class="tie-ctx" id="tie-ctx"></span>
+    <button class="tie-close" onclick="closeTIE()" title="Close">×</button>
+  </div>
+  <div class="tie-body">
+    <!-- Token chip input -->
+    <div>
+      <div style="font-size:.58rem;font-weight:700;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px">Target State(s)</div>
+      <div class="tie-token-row" id="tie-token-row" onclick="document.getElementById('tie-input').focus()">
+        <input class="tie-token-input" id="tie-input"
+               placeholder="type name or pick below…"
+               autocomplete="off"
+               oninput="onTIEInput()"
+               onkeydown="onTIEKeydown(event)">
+      </div>
+      <div class="tie-autocomplete" id="tie-autocomplete"></div>
+    </div>
+
+    <!-- Quick state selector -->
+    <div>
+      <div style="font-size:.58rem;font-weight:700;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px">Quick Select</div>
+      <div class="tie-state-grid" id="tie-state-grid"></div>
+    </div>
+
+    <div class="tie-hint" id="tie-hint"></div>
+  </div>
+  <div class="tie-footer">
+    <button class="tie-btn-apply"  onclick="applyTIE()">✓ Apply</button>
+    <button class="tie-btn-clear"  onclick="clearTIE()">✕ Clear</button>
+    <button class="tie-btn-cancel" onclick="closeTIE()">Cancel</button>
+  </div>
+</div>
+
+<!-- SYMBOL EDITOR POPUP -->
+<div id="sym-editor-popup">
+  <div class="sep-header">
+    <span class="sep-title">Edit Symbol</span>
+    <span class="sep-ctx" id="sep-ctx"></span>
+    <button class="sep-close" onclick="closeSymEditor()" title="Close">×</button>
+  </div>
+  <div class="sep-body">
+    <div class="sep-label">New Symbol</div>
+    <input class="sep-input" id="sep-input" placeholder="e.g. 0, a, ε" autocomplete="off"
+           onkeydown="if(event.key==='Enter')applySymEdit();if(event.key==='Escape')closeSymEditor()">
+    <div class="sep-hint">Enter the new symbol for this column. All transitions using the old symbol will be updated.</div>
+  </div>
+  <div class="sep-footer">
+    <button class="sep-btn-apply" onclick="applySymEdit()">✓ Rename</button>
+    <button class="sep-btn-cancel" onclick="closeSymEditor()">Cancel</button>
+  </div>
+</div>
+
+<div class="regex-steps-modal" id="rsm">
+  <div class="rsm-box">
+    <div class="rsm-title" id="rsm-title">Build Log</div>
+    <div id="rsm-body"></div>
+    <div style="margin-top:16px">
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('rsm').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- NFA → DFA CONVERSION MODAL -->
+<div id="nfa-dfa-modal" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,0.72);backdrop-filter:blur(4px);align-items:center;justify-content:center">
+  <div style="background:var(--panel);border:1px solid var(--border2);border-radius:16px;width:520px;max-width:94vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,0.7),0 0 0 1px rgba(124,58,237,0.18);overflow:hidden">
+    <div style="display:flex;align-items:center;gap:10px;padding:16px 20px 14px;border-bottom:1px solid var(--border);flex-shrink:0;background:linear-gradient(135deg,rgba(200,168,75,0.06),rgba(200,168,75,0.03))">
+      <div style="flex:1">
+        <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:.85rem;color:#c8a84b;letter-spacing:.08em;text-transform:uppercase">NFA to DFA Conversion</div>
+        <div style="font-size:.65rem;color:var(--muted);margin-top:2px;font-family:'JetBrains Mono',monospace">Subset (powerset) construction</div>
+      </div>
+      <button onclick="closeNFADFAModal()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem;line-height:1;padding:2px 6px;border-radius:5px">x</button>
+    </div>
+    <div id="ndm-stats" style="display:flex;gap:0;border-bottom:1px solid var(--border);flex-shrink:0"></div>
+    <div style="padding:14px 18px 10px;border-bottom:1px solid var(--border);flex-shrink:0">
+      <div style="font-size:.6rem;font-weight:800;color:var(--muted);letter-spacing:.13em;text-transform:uppercase;margin-bottom:9px">DFA State Mapping (NFA subsets to DFA states)</div>
+      <div style="max-height:160px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent">
+        <table id="ndm-map-table" style="width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:.7rem">
+          <thead><tr>
+            <th style="text-align:left;padding:5px 8px;color:var(--muted);font-size:.6rem;letter-spacing:.1em;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel)">DFA State</th>
+            <th style="text-align:left;padding:5px 8px;color:var(--muted);font-size:.6rem;letter-spacing:.1em;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel)">NFA States (subset)</th>
+            <th style="text-align:center;padding:5px 8px;color:var(--muted);font-size:.6rem;letter-spacing:.1em;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel)">Flags</th>
+          </tr></thead>
+          <tbody id="ndm-map-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="padding:14px 18px 10px;flex:1;min-height:0;display:flex;flex-direction:column">
+      <div style="font-size:.6rem;font-weight:800;color:var(--muted);letter-spacing:.13em;text-transform:uppercase;margin-bottom:9px">DFA Transition Table</div>
+      <div style="flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent">
+        <table id="ndm-trans-table" style="border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:.7rem;min-width:100%">
+          <thead id="ndm-trans-head"></thead>
+          <tbody id="ndm-trans-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="display:flex;gap:9px;padding:14px 18px;border-top:1px solid var(--border);flex-shrink:0;background:rgba(8,11,18,0.4)">
+      <button class="btn btn-sm" onclick="applyNFAtoDFAConversion()"
+        style="flex:1;background:linear-gradient(135deg,#a08040,#c8a84b);color:#fff;border:none;font-weight:700;font-size:.8rem">
+        Apply -- Load DFA on Canvas
+      </button>
+      <button class="btn btn-ghost btn-sm" onclick="closeNFADFAModal()" style="flex-shrink:0">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="ttp-toast"></div>
+<div id="tip"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+let mode = 'DFA';
+let states = [];
+let transitions = [];
+let nextId = 0;
+let simSteps = [], simIdx = -1, simTimer = null, simActive = false, simPaused = false;
+let delMode = false, placeMode = false;
+
+const R   = 34;
+const SVG = document.getElementById('cvs');
+const EL  = document.getElementById('el');
+const NL  = document.getElementById('nl');
+const DL  = document.getElementById('dot-layer');
+const edgeGeom = {};
+let dotAnim = null;
+
+// ═══════════════════════════════════════════════
+// QUICK GENERATE
+// ═══════════════════════════════════════════════
+const ALPHA_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
+let qgSymSet = 'alpha'; // 'alpha' | 'num'
+
+function setQGSymSet(set) {
+  qgSymSet = set;
+  const aBtn = document.getElementById('qg-symset-alpha');
+  const nBtn = document.getElementById('qg-symset-num');
+  if (aBtn && nBtn) {
+    aBtn.style.background = set === 'alpha' ? 'var(--accent)' : 'transparent';
+    aBtn.style.color      = set === 'alpha' ? '#fff'          : 'var(--muted)';
+    nBtn.style.background = set === 'num'   ? 'var(--accent)' : 'transparent';
+    nBtn.style.color      = set === 'num'   ? '#fff'          : 'var(--muted)';
+  }
+  updateQGPreview();
+}
+
+function getQGSymbols(m) {
+  if (qgSymSet === 'num') return Array.from({length: m}, (_, i) => String(i));
+  return ALPHA_LETTERS.slice(0, m);
+}
+
+function updateQGPreview() {
+  const n = Math.max(1, Math.min(26, parseInt(document.getElementById('qg-states').value)||1));
+  const m = Math.max(1, Math.min(26, parseInt(document.getElementById('qg-symbols').value)||1));
+  const stateNames = Array.from({length:n},(_,i)=>`q${i}`);
+  const symNames   = getQGSymbols(m);
+  document.getElementById('qg-states-preview').textContent  = stateNames.slice(0,5).join(', ') + (n>5?'…':'');
+  document.getElementById('qg-symbols-preview').textContent = symNames.slice(0,6).join(', ') + (m>6?'…':'');
+}
+
+function quickGenerate() {
+  const n = Math.max(1, Math.min(26, parseInt(document.getElementById('qg-states').value)||1));
+  const m = Math.max(1, Math.min(26, parseInt(document.getElementById('qg-symbols').value)||1));
+  // Clear existing
+  if (delMode) toggleDeleteMode();
+  if (placeMode) togglePlaceMode();
+  states=[]; transitions=[]; nextId=0;
+  alphabet.clear();
+  resetSim(); redraw();
+
+  const box = SVG.getBoundingClientRect();
+  const W = box.width || 660;
+  const cy = (box.height || 300) / 2;
+  const spacing = 130;
+  const totalW = (n - 1) * spacing;
+  const startX = Math.max(R + 20, (W - totalW) / 2);
+
+  // Place states in a straight horizontal line
+  for (let i = 0; i < n; i++) {
+    addState(`q${i}`, startX + i * spacing, cy, i === 0, false);
+  }
+
+  // Add alphabet symbols from chosen set
+  const syms = getQGSymbols(m);
+  syms.forEach(sym => alphabet.add(sym));
+  renderAlphaChips();
+  refreshUI(); redraw();
+  showToast(`✓ Generated ${n} states (q0…q${n-1}) · symbols: ${syms.join(', ')}`);
+}
+
+// ═══════════════════════════════════════════════
+// MODE
+// ═══════════════════════════════════════════════
+function setMode(m) {
+  mode = m;
+  document.getElementById('dfa-btn').classList.toggle('active', m==='DFA');
+  document.getElementById('nfa-btn').classList.toggle('active', m==='NFA');
+  document.getElementById('sym-inp').placeholder = m==='NFA' ? 'Symbol  (ε = epsilon)' : 'Symbol';
+  maybeShowNFABtn();
+}
+
+// ═══════════════════════════════════════════════
+// CLICK-TO-PLACE MODE
+// ═══════════════════════════════════════════════
+function togglePlaceMode() {
+  if (simActive) return;
+  if (delMode) toggleDeleteMode();
+  placeMode = !placeMode;
+  const btn=document.getElementById('place-mode-btn');
+  const badge=document.getElementById('place-badge');
+  const ctip=document.getElementById('ctip');
+  if (placeMode) {
+    btn.className='btn btn-primary btn-full btn-sm'; btn.textContent='✕ Exit Click-to-Place';
+    badge.style.display='block'; ctip.style.display='none';
+  } else {
+    btn.className='btn btn-ghost btn-full btn-sm'; btn.textContent='📍 Click-to-Place Mode';
+    badge.style.display='none'; ctip.style.display='block';
+  }
+}
+
+// ═══════════════════════════════════════════════
+// DELETE MODE
+// ═══════════════════════════════════════════════
+function toggleDeleteMode() {
+  if (simActive) return;
+  if (placeMode) togglePlaceMode();
+  delMode = !delMode;
+  const btn=document.getElementById('del-mode-btn');
+  const badge=document.getElementById('del-badge');
+  const ctip=document.getElementById('ctip');
+  if (delMode) {
+    btn.className='btn btn-red btn-full btn-sm'; btn.textContent='✕ Exit Delete Mode';
+    badge.style.display='block'; ctip.style.display='none';
+  } else {
+    btn.className='btn btn-yellow btn-full btn-sm'; btn.textContent='🗑 Delete State Mode';
+    badge.style.display='none'; ctip.style.display='block';
+  }
+}
+
+// ═══════════════════════════════════════════════
+// STATE MANAGEMENT
+// ═══════════════════════════════════════════════
+function addState(name, x, y, start=false, accept=false) {
+  const n = name || document.getElementById('sname').value.trim() || `q${nextId}`;
+  if (states.find(s=>s.name===n)) { if(!name) alert('State "'+n+'" already exists'); return null; }
+  const box = SVG.getBoundingClientRect();
+  let sx, sy;
+  if (x !== undefined && x !== null && y !== undefined && y !== null) {
+    sx = x; sy = y;
+  } else {
+    // Default: place in a straight horizontal line after the last state
+    const SPACING = 130;
+    const cy = (box.height || 300) / 2;
+    if (states.length === 0) {
+      sx = R + 50; sy = cy;
+    } else {
+      const last = states[states.length - 1];
+      sx = last.x + SPACING;
+      sy = last.y;
+      // Wrap to a new row if going off the right edge
+      if (sx > (box.width || 660) - R - 20) {
+        sx = R + 50;
+        sy = last.y + 110;
+      }
+    }
+  }
+  const s = {id:nextId++, name:n, x:sx, y:sy, start, accept};
+  states.push(s);
+  if (!name) document.getElementById('sname').value='';
+  refreshUI(); redraw();
+  return s;
+}
+function removeState(id) { states=states.filter(s=>s.id!==id); transitions=transitions.filter(t=>t.from!==id&&t.to!==id); refreshUI(); redraw(); }
+function setStart() { const name=document.getElementById('start-sel').value; states.forEach(s=>s.start=s.name===name); document.getElementById('start-sel').value=''; refreshUI(); redraw(); }
+function toggleAccept() { const name=document.getElementById('accept-sel').value; const s=states.find(s=>s.name===name); if(s)s.accept=!s.accept; document.getElementById('accept-sel').value=''; refreshUI(); redraw(); }
+
+// ═══════════════════════════════════════════════
+// TRANSITION MANAGEMENT
+// ═══════════════════════════════════════════════
+function addTransition() {
+  const fn=document.getElementById('from-sel').value;
+  const tn=document.getElementById('to-sel').value;
+  const sym=document.getElementById('sym-inp').value.trim();
+  if(!fn||!tn||!sym){alert('Fill From, To, and Symbol fields');return;}
+  const f=states.find(s=>s.name===fn), t=states.find(s=>s.name===tn);
+  if(!f||!t)return;
+  if(mode==='DFA'&&transitions.find(x=>x.from===f.id&&x.symbol===sym)){alert(`DFA: δ(${fn}, ${sym}) is already defined`);return;}
+  transitions.push({from:f.id,symbol:sym,to:t.id});
+  document.getElementById('sym-inp').value='';
+  refreshUI(); redraw();
+}
+function removeTransition(i){transitions.splice(i,1);refreshUI();redraw();}
+
+// ═══════════════════════════════════════════════
+// REFRESH SIDEBAR
+// ═══════════════════════════════════════════════
+function refreshUI() {
+  const names=states.map(s=>s.name);
+  ['from-sel','to-sel','start-sel','accept-sel'].forEach(id=>{
+    const sel=document.getElementById(id);
+    const ph={'from-sel':'From','to-sel':'To','start-sel':'Set Start State','accept-sel':'Toggle Accept State'}[id];
+    const cur=sel.value; sel.innerHTML=`<option value="">${ph}</option>`;
+    names.forEach(n=>{const o=document.createElement('option');o.value=o.textContent=n;sel.appendChild(o);});
+    if(names.includes(cur))sel.value=cur;
+  });
+  const sl=document.getElementById('state-list'); sl.innerHTML='';
+  states.forEach(s=>{
+    const d=document.createElement('div'); d.className='list-item';
+    d.innerHTML=`<span class="nm">${s.name}</span>`+(s.start?'<span class="tag tag-s">START</span>':'')+(s.accept?'<span class="tag tag-a">ACCEPT</span>':'')+`<button class="del-x" onclick="removeState(${s.id})">×</button>`;
+    sl.appendChild(d);
+  });
+  const tl=document.getElementById('trans-list'); tl.innerHTML='';
+  transitions.forEach((t,i)=>{
+    const fn=states.find(s=>s.id===t.from)?.name||'?', tn=states.find(s=>s.id===t.to)?.name||'?';
+    const d=document.createElement('div'); d.className='list-item'; d.style.color='var(--text2)';
+    d.innerHTML=`<span style="flex:1;font-weight:600">δ(${fn}, ${t.symbol}) → ${tn}</span><button class="del-x" onclick="removeTransition(${i})">×</button>`;
+    tl.appendChild(d);
+  });
+  buildTransTable();
+  maybeShowNFABtn();
+}
+
+// ═══════════════════════════════════════════════
+// INPUT ALPHABET
+// ═══════════════════════════════════════════════
+let alphabet = new Set();
+
+function addAlphaSymbol() {
+  const inp=document.getElementById('alpha-inp');
+  const sym=inp.value.trim();
+  if(!sym)return;
+  if(alphabet.has(sym)){showToast(`Symbol "${sym}" already in alphabet`);inp.value='';return;}
+  alphabet.add(sym); inp.value=''; renderAlphaChips(); refreshUI();
+}
+function removeAlphaSymbol(sym){alphabet.delete(sym);renderAlphaChips();refreshUI();}
+function renderAlphaChips(){
+  const row=document.getElementById('alpha-chip-row'); if(!row)return; row.innerHTML='';
+  if(alphabet.size===0){row.innerHTML='<span style="color:var(--muted);font-size:.68rem;font-family:\'JetBrains Mono\',monospace">No symbols yet</span>';return;}
+  [...alphabet].sort().forEach(sym=>{
+    const chip=document.createElement('span'); chip.className='alpha-chip';
+    chip.innerHTML=`${sym}<button class="alpha-chip-del" title="Remove">×</button>`;
+    chip.querySelector('.alpha-chip-del').addEventListener('click',()=>removeAlphaSymbol(sym));
+    row.appendChild(chip);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// TRANSITION TABLE
+// ═══════════════════════════════════════════════
+function getAlphabet(){
+  const alpha=new Set([...alphabet]);
+  transitions.forEach(t=>{if(t.symbol!=='ε'&&t.symbol!=='')alpha.add(t.symbol);});
+  transitions.forEach(t=>{if(t.symbol!=='ε'&&t.symbol!=='')alphabet.add(t.symbol);});
+  renderAlphaChips();
+  return [...alpha].sort();
+}
+
+function buildTransTable(inputStr){
+  const thead=document.getElementById('ttp-thead');
+  const tbody=document.getElementById('ttp-tbody');
+  const modeTag=document.getElementById('ttp-mode-tag');
+  const inputInfo=document.getElementById('ttp-input-info');
+  const inputStrEl=document.getElementById('ttp-input-str');
+  const alpha=getAlphabet();
+  modeTag.textContent=mode;
+  if(inputStr!==undefined&&inputStr!==null){
+    inputInfo.style.display='flex'; inputStrEl.textContent=inputStr===''?'ε (empty)':inputStr;
+  } else { inputInfo.style.display='none'; }
+
+  thead.innerHTML='';
+  const hRow=document.createElement('tr');
+  const th0=document.createElement('th'); th0.textContent='State'; th0.style.width='70px'; hRow.appendChild(th0);
+  alpha.forEach(sym=>{
+    const th=document.createElement('th'); th.textContent=sym; th.dataset.sym=sym;
+    th.className='ttp-sym-hdr'; th.title='Double-click to rename symbol';
+    th.addEventListener('dblclick',e=>{e.stopPropagation();openSymEditor(sym,th);});
+    hRow.appendChild(th);
+  });
+  const hasEps=transitions.some(t=>t.symbol==='ε'||t.symbol==='');
+  if(hasEps){
+    const th=document.createElement('th'); th.textContent='ε'; th.dataset.sym='ε';
+    th.className='ttp-sym-hdr'; th.title='Double-click to rename symbol';
+    th.addEventListener('dblclick',e=>{e.stopPropagation();openSymEditor('ε',th);});
+    hRow.appendChild(th);
+  }
+  thead.appendChild(hRow);
+
+  tbody.innerHTML='';
+  states.forEach(s=>{
+    const tr=document.createElement('tr'); tr.dataset.stateId=s.id;
+    const td0=document.createElement('td');
+    const cell=document.createElement('div'); cell.className='ttp-state-cell';
+    if(s.start){const dot=document.createElement('span');dot.className='ttp-start-dot';cell.appendChild(dot);}
+    if(s.accept){const ring=document.createElement('span');ring.className='ttp-accept-ring';ring.title='Accept state';ring.textContent=s.name;cell.appendChild(ring);}
+    else{const box=document.createElement('span');box.className='ttp-normal-box';if(s.name.length<=2)box.textContent=s.name;else{box.style.width='auto';box.style.padding='0 4px';box.style.fontSize='.58rem';box.textContent=s.name;}cell.appendChild(box);}
+    if(!s.accept){const nm=document.createElement('span');nm.textContent=s.name;nm.style.color='var(--text)';cell.appendChild(nm);}
+    td0.appendChild(cell); tr.appendChild(td0);
+
+    const allSyms=[...alpha]; if(hasEps)allSyms.push('ε');
+    allSyms.forEach(sym=>{
+      const td=makeTCell(s.id,sym); tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function makeTCell(stateId, sym){
+  const td=document.createElement('td');
+  td.dataset.sym=sym; td.dataset.stateId=stateId;
+  td.classList.add('ttp-editable'); td.title='Double-click to edit transitions';
+  refreshTCellContent(td, stateId, sym);
+  td.addEventListener('dblclick',e=>{e.stopPropagation();openTIE(stateId,sym,td);});
+  return td;
+}
+
+function refreshTCellContent(td, stateId, sym){
+  td.innerHTML='';
+  const targets=transitions
+    .filter(t=>t.from===stateId&&(t.symbol===sym||(sym==='ε'&&(t.symbol==='ε'||t.symbol===''))))
+    .map(t=>states.find(st=>st.id===t.to)?.name??'?');
+  if(targets.length===0){
+    const sp=document.createElement('span'); sp.className='ttp-cell-dead'; sp.textContent='—'; td.appendChild(sp);
+  } else {
+    const sp=document.createElement('span'); sp.className='ttp-cell-val'; sp.textContent=targets.join(', '); td.appendChild(sp);
+  }
+}
+
+function highlightTableStep(step,fin){
+  const tbody=document.getElementById('ttp-tbody'); if(!tbody)return;
+  tbody.querySelectorAll('tr').forEach(tr=>{tr.className='';tr.querySelectorAll('td').forEach(td=>td.classList.remove('ttp-cell-highlight'));});
+  if(!step||!step.ids||step.ids.length===0)return;
+  step.ids.forEach(stateId=>{
+    const tr=tbody.querySelector(`tr[data-state-id="${stateId}"]`); if(!tr)return;
+    if(fin==='accepted')tr.classList.add('ttp-row-accepted');
+    else if(fin==='rejected')tr.classList.add('ttp-row-rejected');
+    else tr.classList.add('ttp-row-active');
+    if(step.sym&&!step.final){const symCell=tr.querySelector(`td[data-sym="${step.sym}"]`);if(symCell)symCell.classList.add('ttp-cell-highlight');}
+  });
+  const fa=tbody.querySelector('tr.ttp-row-active,tr.ttp-row-accepted,tr.ttp-row-rejected');
+  if(fa)fa.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════════════
+// INLINE TABLE EDITOR (TIE) — REPLACES OLD CEP
+// ═══════════════════════════════════════════════
+let tieState = null;   // { stateId, symbol, tdEl }
+let tieChips = [];     // array of state names selected
+let tieAcFocus = -1;
+
+function openTIE(stateId, sym, tdEl){
+  if(simActive&&!simPaused){showToast('⏸ Pause simulation before editing');return;}
+  closeTIE(true);
+  tieState={stateId,symbol:sym,tdEl};
+  tieChips=[];
+  tieAcFocus=-1;
+
+  // Pre-populate with existing targets
+  transitions
+    .filter(t=>t.from===stateId&&(t.symbol===sym||(sym==='ε'&&(t.symbol==='ε'||t.symbol===''))))
+    .forEach(t=>{const n=states.find(s=>s.id===t.to)?.name;if(n&&!tieChips.includes(n))tieChips.push(n);});
+
+  const stateName=states.find(s=>s.id===stateId)?.name??'?';
+  document.getElementById('tie-ctx').textContent=`δ(${stateName}, ${sym})`;
+
+  const hint=document.getElementById('tie-hint');
+  if(mode==='DFA'){
+    hint.innerHTML='<b>DFA mode:</b> one target state. Selecting a second replaces the first.';
+  } else {
+    hint.innerHTML='<b>NFA mode:</b> multiple targets allowed. Click states or type + Enter. Comma-separated input also accepted.';
+  }
+
+  renderTIEGrid();
+  renderTIEChips();
+
+  const popup=document.getElementById('tie-popup');
+  popup.classList.add('open');
+
+  // Position near the cell
+  const rect=tdEl.getBoundingClientRect();
+  const pw=270;
+  let left=rect.left-pw-8;
+  let top=rect.top;
+  if(left<8)left=rect.right+8;
+  if(left+pw>window.innerWidth-8)left=window.innerWidth-pw-8;
+  const estH=340;
+  if(top+estH>window.innerHeight-8)top=window.innerHeight-estH-8;
+  if(top<8)top=8;
+  popup.style.left=left+'px'; popup.style.top=top+'px';
+  tdEl.classList.add('ttp-editing');
+  setTimeout(()=>document.getElementById('tie-input').focus(),40);
+}
+
+function closeTIE(silent){
+  const popup=document.getElementById('tie-popup');
+  popup.classList.remove('open');
+  if(tieState?.tdEl)tieState.tdEl.classList.remove('ttp-editing');
+  tieState=null; tieChips=[]; tieAcFocus=-1;
+  const inp=document.getElementById('tie-input');
+  if(inp)inp.value='';
+  const ac=document.getElementById('tie-autocomplete');
+  if(ac)ac.classList.remove('open');
+  renderTIEChips();
+}
+
+function renderTIEChips(){
+  const row=document.getElementById('tie-token-row'); if(!row)return;
+  const inp=document.getElementById('tie-input');
+  [...row.children].forEach(c=>{if(c!==inp)c.remove();});
+  tieChips.forEach((name,i)=>{
+    const chip=document.createElement('span'); chip.className='tie-token';
+    chip.innerHTML=`${name}<button class="tie-token-del" data-i="${i}" title="Remove">×</button>`;
+    chip.querySelector('.tie-token-del').addEventListener('click',e=>{e.stopPropagation();removeTIEChip(parseInt(e.currentTarget.dataset.i));});
+    row.insertBefore(chip,inp);
+  });
+  renderTIEGrid();
+}
+
+function addTIEChip(name, focus=true){
+  if(!states.find(s=>s.name===name))return false;
+  if(mode==='DFA'){
+    tieChips=[name]; renderTIEChips();
+    if(focus)document.getElementById('tie-input').value='';
+    return true;
+  }
+  if(!tieChips.includes(name))tieChips.push(name);
+  renderTIEChips();
+  if(focus)document.getElementById('tie-input').value='';
+  return true;
+}
+
+function removeTIEChip(i){
+  tieChips.splice(i,1); renderTIEChips();
+  document.getElementById('tie-input').focus();
+}
+
+function renderTIEGrid(){
+  const grid=document.getElementById('tie-state-grid'); if(!grid)return;
+  grid.innerHTML='';
+  if(states.length===0){
+    const e=document.createElement('span');
+    e.style.cssText='font-size:.63rem;color:var(--muted);font-family:"JetBrains Mono",monospace';
+    e.textContent='No states defined'; grid.appendChild(e); return;
+  }
+  states.forEach(s=>{
+    const btn=document.createElement('button'); btn.className='tie-state-btn';
+    if(s.start)btn.classList.add('is-start');
+    if(s.accept)btn.classList.add('is-accept');
+    if(tieChips.includes(s.name))btn.classList.add('selected');
+    const tags=[s.start?'→':'',s.accept?'◎':''].filter(Boolean);
+    btn.textContent=s.name+(tags.length?' '+tags.join(''):'');
+    btn.title=[s.start?'Start':'',s.accept?'Accept':''].filter(Boolean).join(' · ')||s.name;
+    btn.addEventListener('mousedown',e=>{
+      e.preventDefault();
+      if(mode==='DFA'){tieChips=tieChips.includes(s.name)?[]:[s.name];}
+      else{if(tieChips.includes(s.name))tieChips=tieChips.filter(n=>n!==s.name);else tieChips.push(s.name);}
+      renderTIEChips();
+    });
+    grid.appendChild(btn);
+  });
+}
+
+function onTIEInput(){
+  const val=document.getElementById('tie-input').value;
+  tieAcFocus=-1;
+
+  // Handle comma-separated input: if user types "q0,q1" auto-add chips for each
+  if(val.includes(',')){
+    const parts=val.split(',').map(s=>s.trim()).filter(Boolean);
+    // If all but last look like state names, chip them
+    const toAdd=parts.slice(0,-1);
+    toAdd.forEach(p=>{
+      const st=states.find(s=>s.name===p);
+      if(st)addTIEChip(st.name,false);
+    });
+    // Keep last part in input
+    document.getElementById('tie-input').value=parts[parts.length-1]||'';
+  }
+
+  const query=document.getElementById('tie-input').value.trim().toLowerCase();
+  const ac=document.getElementById('tie-autocomplete');
+  if(!query){ac.classList.remove('open');return;}
+  const matches=states.map(s=>s.name).filter(n=>n.toLowerCase().startsWith(query)&&!tieChips.includes(n));
+  if(!matches.length){ac.classList.remove('open');return;}
+  ac.innerHTML='';
+  matches.slice(0,8).forEach((name,i)=>{
+    const item=document.createElement('div'); item.className='tie-ac-item'; item.dataset.idx=i;
+    const s=states.find(st=>st.name===name);
+    const tags=[s.start?'START':'',s.accept?'ACCEPT':''].filter(Boolean);
+    item.innerHTML=name+tags.map(t=>`<span class="tie-ac-tag" style="background:${t==='START'?'var(--accent-dim)':'var(--green-dim)'};color:${t==='START'?'#93c5fd':'#86efac'}">${t}</span>`).join('');
+    item.addEventListener('mousedown',e=>{e.preventDefault();addTIEChip(name);ac.classList.remove('open');document.getElementById('tie-input').focus();});
+    ac.appendChild(item);
+  });
+  const chipsRect=document.getElementById('tie-token-row').getBoundingClientRect();
+  ac.style.position='fixed'; ac.style.top=(chipsRect.bottom+3)+'px';
+  ac.style.left=chipsRect.left+'px'; ac.style.width=chipsRect.width+'px';
+  ac.classList.add('open');
+}
+
+function onTIEKeydown(e){
+  const ac=document.getElementById('tie-autocomplete');
+  const inp=document.getElementById('tie-input');
+  const items=[...ac.querySelectorAll('.tie-ac-item')];
+  const acOpen=ac.classList.contains('open');
+  if(e.key==='ArrowDown'){e.preventDefault();if(acOpen){tieAcFocus=Math.min(tieAcFocus+1,items.length-1);items.forEach((el,i)=>el.classList.toggle('focused',i===tieAcFocus));}}
+  else if(e.key==='ArrowUp'){e.preventDefault();if(acOpen){tieAcFocus=Math.max(tieAcFocus-1,0);items.forEach((el,i)=>el.classList.toggle('focused',i===tieAcFocus));}}
+  else if(e.key==='Enter'){
+    e.preventDefault();
+    if(acOpen&&tieAcFocus>=0&&items[tieAcFocus]){
+      const name=states.find(s=>items[tieAcFocus].textContent.startsWith(s.name))?.name;
+      if(name){addTIEChip(name);ac.classList.remove('open');}
+    } else {
+      const val=inp.value.trim();
+      // Support comma-separated on Enter
+      if(val){
+        const parts=val.split(',').map(s=>s.trim()).filter(Boolean);
+        let allOk=true;
+        parts.forEach(p=>{
+          const st=states.find(s=>s.name===p);
+          if(st)addTIEChip(st.name,false);
+          else{showToast(`State "${p}" not found`);allOk=false;}
+        });
+        if(allOk)inp.value='';
+      } else { applyTIE(); }
+    }
+  }
+  else if(e.key==='Escape'){if(acOpen){ac.classList.remove('open');e.stopPropagation();}else closeTIE();}
+  else if(e.key==='Backspace'&&inp.value===''&&tieChips.length){removeTIEChip(tieChips.length-1);}
+  else if(e.key==='Tab'&&acOpen&&tieAcFocus>=0&&items[tieAcFocus]){
+    e.preventDefault();
+    const name=states.find(s=>items[tieAcFocus].textContent.startsWith(s.name))?.name;
+    if(name){addTIEChip(name);ac.classList.remove('open');}
+  }
+}
+
+function applyTIE(){
+  if(!tieState)return;
+  const inp=document.getElementById('tie-input');
+  const pending=inp.value.trim();
+  if(pending){
+    // Accept comma-separated
+    const parts=pending.split(',').map(s=>s.trim()).filter(Boolean);
+    let ok=true;
+    parts.forEach(p=>{
+      const st=states.find(s=>s.name===p);
+      if(st)addTIEChip(st.name,false);
+      else{showToast(`State "${p}" not found — add it first`);ok=false;}
+    });
+    if(!ok)return;
+    inp.value='';
+  }
+  const{stateId,symbol}=tieState;
+  const stateName=states.find(s=>s.id===stateId)?.name??'?';
+  if(mode==='DFA'&&tieChips.length>1){showToast('DFA allows only one target state per symbol');return;}
+  // Remove old transitions for this (state, symbol)
+  transitions=transitions.filter(t=>{
+    const symMatch=t.symbol===symbol||(symbol==='ε'&&(t.symbol==='ε'||t.symbol===''));
+    return!(t.from===stateId&&symMatch);
+  });
+  // Add new ones
+  tieChips.forEach(targetName=>{
+    const toState=states.find(s=>s.name===targetName);
+    if(toState)transitions.push({from:stateId,symbol,to:toState.id});
+  });
+  const tdEl=tieState.tdEl;
+  closeTIE(true);
+  // Refresh the cell
+  const newTd=document.querySelector(`#ttp-tbody td[data-state-id="${stateId}"][data-sym="${symbol}"]`);
+  if(newTd){refreshTCellContent(newTd,stateId,symbol);newTd.classList.add('ttp-cell-flash');setTimeout(()=>newTd.classList.remove('ttp-cell-flash'),600);}
+  refreshUI(); redraw();
+  const desc=tieChips.length===0?`δ(${stateName}, ${symbol}) cleared`:`δ(${stateName}, ${symbol}) → {${tieChips.join(', ')}}`;
+  showToast('✓ '+desc);
+}
+
+function clearTIE(){
+  tieChips=[]; renderTIEChips();
+  document.getElementById('tie-input').value='';
+  document.getElementById('tie-input').focus();
+}
+
+// ═══════════════════════════════════════════════
+// SYMBOL EDITOR
+// ═══════════════════════════════════════════════
+let sepState=null;
+function openSymEditor(sym,thEl){
+  if(simActive&&!simPaused){showToast('⏸ Pause simulation before editing');return;}
+  closeSymEditor(true);
+  sepState={oldSym:sym,thEl};
+  document.getElementById('sep-ctx').textContent=`"${sym}"`;
+  const inp=document.getElementById('sep-input'); inp.value=sym;
+  const popup=document.getElementById('sym-editor-popup'); popup.classList.add('open');
+  const rect=thEl.getBoundingClientRect(); const pw=220,ph=185;
+  let left=rect.left, top=rect.bottom+6;
+  if(left+pw>window.innerWidth-8)left=window.innerWidth-pw-8;
+  if(top+ph>window.innerHeight-8)top=rect.top-ph-6;
+  popup.style.left=left+'px'; popup.style.top=top+'px';
+  thEl.classList.add('ttp-sym-editing');
+  setTimeout(()=>{inp.focus();inp.select();},40);
+}
+function closeSymEditor(silent){
+  const popup=document.getElementById('sym-editor-popup'); popup.classList.remove('open');
+  if(sepState?.thEl)sepState.thEl.classList.remove('ttp-sym-editing');
+  sepState=null;
+}
+function applySymEdit(){
+  if(!sepState)return;
+  const newSym=document.getElementById('sep-input').value.trim();
+  if(!newSym){showToast('Symbol cannot be empty');return;}
+  const{oldSym}=sepState;
+  if(newSym===oldSym){closeSymEditor();return;}
+  const existingSyms=new Set(transitions.map(t=>t.symbol));
+  if(existingSyms.has(newSym)&&mode==='DFA'){
+    const conflict=states.some(s=>{
+      const hasOld=transitions.some(t=>t.from===s.id&&t.symbol===oldSym);
+      const hasNew=transitions.some(t=>t.from===s.id&&t.symbol===newSym);
+      return hasOld&&hasNew;
+    });
+    if(conflict){showToast(`DFA conflict: some states already have δ(q, ${newSym}) defined`);return;}
+  }
+  transitions.forEach(t=>{if(t.symbol===oldSym)t.symbol=newSym;});
+  if(alphabet.has(oldSym)){alphabet.delete(oldSym);alphabet.add(newSym);}
+  closeSymEditor(); renderAlphaChips(); refreshUI(); redraw();
+  showToast(`✓ Symbol "${oldSym}" renamed to "${newSym}"`);
+}
+
+// ═══════════════════════════════════════════════
+// SVG DRAWING
+// ═══════════════════════════════════════════════
+function mk(tag){return document.createElementNS('http://www.w3.org/2000/svg',tag);}
+function edgeCol(act,fin){if(!act)return'#c8a84b';if(fin==='accepted')return'#22c55e';if(fin==='rejected')return'#ef4444';return'#f59e0b';}
+function edgeMkr(act,fin){if(!act)return'arr';if(fin==='accepted')return'arr-ok';if(fin==='rejected')return'arr-bad';return'arr-act';}
+
+// Persistent active-state for redraw (kept in sync by applyStep / resetSim)
+let _activeIds=null,_activeEI=null,_activeFin=null;
+
+function redraw(activeIds=_activeIds,activeEI=_activeEI,fin=_activeFin){
+  // Persist so resize / other no-arg calls keep the highlight
+  _activeIds=activeIds; _activeEI=activeEI; _activeFin=fin;
+  EL.innerHTML='';NL.innerHTML='';
+  // Only clear dot-layer if no animation is running, to avoid wiping the dot mid-flight
+  if(!dotAnim)DL.innerHTML='';
+  for(const k in edgeGeom)delete edgeGeom[k];
+  const grps={};
+  transitions.forEach((t,i)=>{const k=`${t.from}|${t.to}`;(grps[k]=grps[k]||[]).push({...t,idx:i});});
+  Object.entries(grps).forEach(([k,g])=>{
+    const[fid,tid]=k.split('|').map(Number);
+    const from=states.find(s=>s.id===fid),to=states.find(s=>s.id===tid);
+    if(!from||!to)return;
+    const label=g.map(x=>x.symbol).join(', ');
+    const isAct=activeEI!==null&&g.some(x=>x.idx===activeEI);
+    const hasBi=!!grps[`${tid}|${fid}`];
+    if(fid===tid)drawSelfLoop(from,label,isAct,fin);
+    else drawEdge(from,to,label,isAct,hasBi,fin);
+  });
+  states.forEach(s=>{const isAct=activeIds&&activeIds.includes(s.id);drawNode(s,isAct,fin);});
+}
+
+function drawEdge(from,to,label,isAct,hasBi,fin){
+  const dx=to.x-from.x,dy=to.y-from.y,d=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/d,uy=dy/d;
+  // Left-of-direction perpendicular
+  const nx=-uy, ny=ux;
+  // For bidirectional pairs each arrow curves to its own left, giving opposite arcs.
+  // For single edges we still apply a small fixed lift so label never sits on the line.
+  const arcLift = hasBi ? 32 : 16;
+  const sx=from.x+ux*(R+1), sy=from.y+uy*(R+1);
+  const ex=to.x-ux*(R+9),   ey=to.y-uy*(R+9);
+  const cpx=(sx+ex)/2+nx*arcLift, cpy=(sy+ey)/2+ny*arcLift;
+  edgeGeom[`${from.id}|${to.id}`]={type:'quad',sx,sy,cpx,cpy,ex,ey};
+  const col=edgeCol(isAct,fin),mkr=edgeMkr(isAct,fin);
+  const p=mk('path'); p.setAttribute('d',`M ${sx} ${sy} Q ${cpx} ${cpy} ${ex} ${ey}`);
+  p.setAttribute('fill','none');p.setAttribute('stroke',col);p.setAttribute('stroke-width',isAct?'2.8':'1.6');
+  p.setAttribute('marker-end',`url(#${mkr})`);if(isAct)p.setAttribute('filter','url(#glow)');
+  p.dataset.from=from.id;p.dataset.to=to.id;EL.appendChild(p);
+  // Midpoint of the quadratic bezier, then push label further left (perpendicular lift)
+  const t=.5;
+  const lx=(1-t)*(1-t)*sx+2*(1-t)*t*cpx+t*t*ex;
+  const ly=(1-t)*(1-t)*sy+2*(1-t)*t*cpy+t*t*ey;
+  // label sits 13px outward from the arc midpoint (away from chord)
+  const labelLift=13;
+  drawLabel(lx+nx*labelLift, ly+ny*labelLift, label, col, isAct);
+}
+
+function drawSelfLoop(s,label,isAct,fin){
+  const col=edgeCol(isAct,fin),mkr=edgeMkr(isAct,fin);
+  // Loop bulges upward above the state circle
+  const x1=s.x-R*.55,y1=s.y-R*.55,cp1x=s.x-R*2.2,cp1y=s.y-R*3.0,cp2x=s.x+R*2.2,cp2y=s.y-R*3.0,x2=s.x+R*.55,y2=s.y-R*.55;
+  edgeGeom[`${s.id}|${s.id}`]={type:'cubic',x1,y1,cp1x,cp1y,cp2x,cp2y,x2,y2};
+  const p=mk('path'); p.setAttribute('d',`M ${x1} ${y1} C ${cp1x} ${cp1y} ${cp2x} ${cp2y} ${x2} ${y2}`);
+  p.setAttribute('fill','none');p.setAttribute('stroke',col);p.setAttribute('stroke-width',isAct?'2.8':'1.6');
+  p.setAttribute('marker-end',`url(#${mkr})`);if(isAct)p.setAttribute('filter','url(#glow)');
+  p.dataset.from=s.id;p.dataset.to=s.id;EL.appendChild(p);
+  // Label sits above the apex of the loop
+  drawLabel(s.x, s.y-R*3.35, label, col, isAct);
+}
+
+function drawLabel(x,y,text,col,isAct){
+  // Measure approximate text width for the background pill
+  const charW=isAct?8.2:7.4;
+  const w=text.length*charW+10, h=17;
+
+  // Background pill — small, tight, transparent-ish so the arrow shows through
+  const bg=mk('rect');
+  bg.setAttribute('x',x-w/2);
+  bg.setAttribute('y',y-h/2);
+  bg.setAttribute('width',w);
+  bg.setAttribute('height',h);
+  bg.setAttribute('rx','5');
+  bg.setAttribute('fill', isAct ? 'rgba(8,11,18,0.82)' : 'rgba(8,11,18,0.78)');
+  bg.setAttribute('stroke', isAct ? col : 'none');
+  bg.setAttribute('stroke-width','1');
+  EL.appendChild(bg);
+
+  // Label text — italic, colored, sits right on the arc
+  const t=mk('text');
+  t.setAttribute('x',x);
+  t.setAttribute('y',y);
+  t.setAttribute('text-anchor','middle');
+  t.setAttribute('dy','0.35em');
+  t.setAttribute('fill', isAct ? col : '#666666');
+  t.setAttribute('font-family','JetBrains Mono, monospace');
+  t.setAttribute('font-size', isAct ? '12' : '11');
+  t.setAttribute('font-weight', isAct ? '700' : '500');
+  t.setAttribute('font-style','italic');
+  t.textContent=text;
+  EL.appendChild(t);
+}
+
+function drawNode(s,isAct,fin){
+  let fc='#131929',sc='#c8a84b',tc='#dde4f0';
+  if(isAct){if(fin==='accepted'){fc='#14532d';sc='#22c55e';tc='#86efac';}else if(fin==='rejected'){fc='#7f1d1d';sc='#ef4444';tc='#fca5a5';}else{fc='#1c2a08';sc='#f59e0b';tc='#fde68a';}}
+  const g=mk('g'); g.setAttribute('transform',`translate(${s.x},${s.y})`); g.style.cursor=delMode?'pointer':'grab';
+  if(s.start){const line=mk('line');line.setAttribute('x1',-(R+34));line.setAttribute('y1','0');line.setAttribute('x2',-(R+2));line.setAttribute('y2','0');line.setAttribute('stroke','#c8a84b');line.setAttribute('stroke-width','2');line.setAttribute('marker-end','url(#arr)');g.appendChild(line);const lbl=mk('text');lbl.setAttribute('x',-(R+18));lbl.setAttribute('y','-10');lbl.setAttribute('text-anchor','middle');lbl.setAttribute('fill','#c8a84b');lbl.setAttribute('font-size','8');lbl.setAttribute('font-family','JetBrains Mono, monospace');lbl.textContent='start';g.appendChild(lbl);}
+  if(s.accept){const outer=mk('circle');outer.setAttribute('r',R+7);outer.setAttribute('fill','none');outer.setAttribute('stroke',isAct?sc:'#22c55e');outer.setAttribute('stroke-width','2');if(isAct)outer.setAttribute('filter','url(#glow)');g.appendChild(outer);}
+  const c=mk('circle'); c.setAttribute('r',R);c.setAttribute('fill',fc);c.setAttribute('stroke',sc);c.setAttribute('stroke-width',isAct?'2.6':'1.6');if(isAct)c.setAttribute('filter','url(#glow2)');g.appendChild(c);
+  const t=mk('text'); t.setAttribute('text-anchor','middle');t.setAttribute('dy','0.35em');t.setAttribute('fill',tc);t.setAttribute('font-family','JetBrains Mono, monospace');t.setAttribute('font-size','13');t.setAttribute('font-weight','700');t.textContent=s.name;g.appendChild(t);
+  g.addEventListener('click',e=>{e.stopPropagation();if(delMode)removeState(s.id);});
+  g.addEventListener('mouseenter',e=>showTip(e,s));g.addEventListener('mousemove',moveTip);g.addEventListener('mouseleave',hideTip);
+  if(!delMode)makeDraggable(g,s);
+  NL.appendChild(g);
+}
+
+// ═══════════════════════════════════════════════
+// DRAG
+// ═══════════════════════════════════════════════
+function makeDraggable(g,s){
+  let drag=false,ox=0,oy=0;
+  g.addEventListener('mousedown',e=>{if(simActive)return;drag=true;const b=SVG.getBoundingClientRect();ox=e.clientX-b.left-s.x;oy=e.clientY-b.top-s.y;e.preventDefault();e.stopPropagation();});
+  document.addEventListener('mousemove',e=>{if(!drag)return;const b=SVG.getBoundingClientRect();s.x=e.clientX-b.left-ox;s.y=e.clientY-b.top-oy;redraw();});
+  document.addEventListener('mouseup',()=>{drag=false;});
+}
+
+SVG.addEventListener('click',e=>{
+  if(simActive||delMode)return;
+  if(placeMode){if(e.target.closest('#nl'))return;const b=SVG.getBoundingClientRect();const x=e.clientX-b.left,y=e.clientY-b.top;const name=document.getElementById('sname').value.trim()||`q${nextId}`;addState(name,x,y);}
+});
+SVG.addEventListener('dblclick',e=>{
+  if(simActive||delMode||placeMode)return;
+  if(e.target.closest('#nl'))return;
+  const b=SVG.getBoundingClientRect();const x=e.clientX-b.left,y=e.clientY-b.top;
+  for(const s of states)if(Math.hypot(s.x-x,s.y-y)<R+12)return;
+  const name=prompt('State name:',`q${nextId}`);if(name===null)return;
+  addState(name.trim()||`q${nextId}`,x,y);
+});
+
+// ═══════════════════════════════════════════════
+// TOOLTIP
+// ═══════════════════════════════════════════════
+function showTip(e,s){const el=document.getElementById('tip');const flags=[s.start?'START':'',s.accept?'ACCEPT':''].filter(Boolean).join(' | ')||'Normal';el.textContent=`${s.name}  [${flags}]`;el.style.display='block';moveTip(e);}
+function moveTip(e){const el=document.getElementById('tip');el.style.left=(e.clientX+14)+'px';el.style.top=(e.clientY-6)+'px';}
+function hideTip(){document.getElementById('tip').style.display='none';}
+
+// ═══════════════════════════════════════════════
+// SIMULATION ENGINE
+// ═══════════════════════════════════════════════
+function computeSteps(str){
+  const start=states.find(s=>s.start); if(!start)return null;
+  const steps=[];
+  if(mode==='DFA'){
+    let cur=start;
+    steps.push({ids:[cur.id],ci:-1,ei:null,fn:null,desc:`Start at ${cur.name}`});
+    for(let i=0;i<str.length;i++){
+      const sym=str[i];
+      const tr=transitions.find(t=>t.from===cur.id&&t.symbol===sym);
+      if(!tr){
+        steps.push({ids:[cur.id],ci:i,ei:null,fn:cur.name,sym,to:'∅',desc:`δ(${cur.name}, ${sym}) = ∅ — DEAD`,dead:true});
+        steps.push({ids:[cur.id],ci:str.length,ei:null,fn:null,desc:'String REJECTED (dead state)',final:true,accepted:false});
+        return steps;
+      }
+      const next=states.find(s=>s.id===tr.to);
+      const ei=transitions.indexOf(tr);
+      steps.push({ids:[next.id],ci:i,ei,fn:cur.name,sym,to:next.name,desc:`δ(${cur.name}, ${sym}) = ${next.name}`});
+      cur=next;
+    }
+    const acc=cur.accept;
+    steps.push({ids:[cur.id],ci:str.length,ei:null,fn:null,desc:acc?`✓ ACCEPTED at ${cur.name}`:`✗ REJECTED at ${cur.name}`,final:true,accepted:acc});
+  } else {
+    const nm=id=>states.find(s=>s.id===id)?.name??'?';
+    function epsClosure(ids){const v=new Set(ids),st=[...ids];while(st.length){const id=st.pop();transitions.filter(t=>t.from===id&&(t.symbol==='ε'||t.symbol==='')).forEach(t=>{if(!v.has(t.to)){v.add(t.to);st.push(t.to);}});}return[...v];}
+    let cur=epsClosure([start.id]);
+    steps.push({ids:[...cur],ci:-1,ei:null,fn:null,desc:`Start: {${cur.map(nm).join(',')}}`});
+    for(let i=0;i<str.length;i++){
+      const sym=str[i];
+      const nextIds=[],eis=[];
+      cur.forEach(id=>{transitions.filter(t=>t.from===id&&t.symbol===sym).forEach(t=>{if(!nextIds.includes(t.to))nextIds.push(t.to);eis.push(transitions.indexOf(t));});});
+      const after=epsClosure(nextIds);
+      const fStr=`{${cur.map(nm).join(',')}}`;
+      if(after.length===0){
+        steps.push({ids:cur,ci:i,ei:null,fn:fStr,sym,to:'∅',desc:`δ(${fStr}, ${sym}) = ∅ — DEAD`,dead:true});
+        steps.push({ids:cur,ci:str.length,ei:null,fn:null,desc:'String REJECTED (no path)',final:true,accepted:false});
+        return steps;
+      }
+      const tStr=`{${after.map(nm).join(',')}}`;
+      steps.push({ids:after,ci:i,ei:eis[0]??null,fn:fStr,sym,to:tStr,desc:`δ(${fStr}, ${sym}) = ${tStr}`});
+      cur=after;
+    }
+    const acc=cur.some(id=>states.find(s=>s.id===id)?.accept);
+    const cStr=`{${cur.map(nm).join(',')}}`;
+    steps.push({ids:cur,ci:str.length,ei:null,fn:null,desc:acc?`✓ ACCEPTED — ${cStr}`:`✗ REJECTED — ${cStr}`,final:true,accepted:acc});
+  }
+  return steps;
+}
+
+// ═══════════════════════════════════════════════
+// SIMULATION CONTROLS
+// ═══════════════════════════════════════════════
+function initSim(){
+  const str=document.getElementById('input-str').value;
+  simSteps=computeSteps(str); if(!simSteps){alert('Please define a start state first!');return;}
+  stopTimer(); simActive=true;simPaused=true;simIdx=0;
+  buildStrBox(str);clearLog();setResult('');updateStepCtr();buildTransTable(str);applyStep(simSteps[0],null);updateCtrl();
+}
+function startAutoRun(){
+  const str=document.getElementById('input-str').value;
+  simSteps=computeSteps(str); if(!simSteps){alert('Please define a start state first!');return;}
+  stopTimer(); simActive=true;simPaused=false;simIdx=0;
+  buildStrBox(str);clearLog();setResult('');updateStepCtr();buildTransTable(str);updateCtrl();tick();
+}
+function tick(){
+  if(simIdx>=simSteps.length){simActive=false;updateCtrl();return;}
+  const step=simSteps[simIdx]; simIdx++;
+  applyStep(step,()=>{
+    if(!simPaused&&simIdx<simSteps.length){simTimer=setTimeout(tick,Math.max(60,getDelay()*.3));}
+    else if(simIdx>=simSteps.length){simActive=false;simPaused=false;updateCtrl();}
+    else{updateStepCtr();updateCtrl();}
+  });
+  updateStepCtr();
+}
+function togglePause(){if(!simActive)return;simPaused=!simPaused;if(simPaused){stopTimer();stopDot();}else tick();updateCtrl();}
+function stepForward(){if(!simActive)return;stopTimer();stopDot();simPaused=true;if(simIdx>=simSteps.length)return;applyStep(simSteps[simIdx],null);updateStepCtr();simIdx++;if(simIdx>=simSteps.length){simActive=false;simPaused=false;}updateCtrl();}
+function stepBack(){if(!simActive||simIdx<=1)return;stopTimer();stopDot();simPaused=true;simIdx-=2;applyStep(simSteps[simIdx],null);updateStepCtr();simIdx++;updateCtrl();}
+function resetSim(){
+  stopTimer();stopDot();
+  simSteps=[];simIdx=-1;simActive=false;simPaused=false;
+  _activeIds=null;_activeEI=null;_activeFin=null;
+  redraw();clearLog();setResult('');
+  document.getElementById('tr-val').textContent='—';document.getElementById('tr-val').style.color='var(--accent)';
+  document.getElementById('str-box').innerHTML='<span style="color:var(--muted);font-size:.74rem;font-family:\'JetBrains Mono\',monospace">press Start or Auto Run</span>';
+  const overlay=document.getElementById('canvas-str-overlay');if(overlay)overlay.classList.remove('active');
+  const csoBox=document.getElementById('cso-str-box');if(csoBox)csoBox.innerHTML='<span style="color:var(--muted);font-size:.76rem;font-family:\'JetBrains Mono\',monospace">—</span>';
+  const csoTr=document.getElementById('cso-tr-val');if(csoTr){csoTr.textContent='—';csoTr.style.color='var(--accent)';}
+  updateStepCtr();updateCtrl();
+  const tbody=document.getElementById('ttp-tbody');if(tbody){tbody.querySelectorAll('tr').forEach(tr=>{tr.className='';tr.querySelectorAll('td').forEach(td=>td.classList.remove('ttp-cell-highlight'));});}
+}
+function applyStep(step,onDotDone){
+  const str=document.getElementById('input-str').value;
+  const fin=step.final?(step.accepted?'accepted':'rejected'):null;
+  redraw(step.ids,step.ei??null,fin);updateStrBox(step.ci,str.length);updateTrVal(step);appendLog(step);
+  if(step.final)setResult(step.accepted?'accepted':'rejected');
+  highlightTableStep(step,fin);
+  if(step.ei!==null&&step.ei!==undefined&&!step.final){
+    const tr=transitions[step.ei];
+    if(tr){animateDotOnPath(tr.from,tr.to,Math.max(200,getDelay()*.62),tr.symbol,onDotDone);return;}
+  }
+  if(onDotDone)onDotDone();
+}
+function stopTimer(){if(simTimer){clearTimeout(simTimer);simTimer=null;}}
+function getDelay(){return 2200-parseInt(document.getElementById('speed').value);}
+
+// ═══════════════════════════════════════════════
+// DOT ANIMATION
+// ═══════════════════════════════════════════════
+function stopDot(){if(dotAnim){cancelAnimationFrame(dotAnim.raf);dotAnim=null;}DL.innerHTML='';const p2svg=document.getElementById('p2-dot-svg');if(p2svg)p2svg.innerHTML='';}
+
+function animateDotOnPath(fromId,toId,duration,symbol,onDone){
+  // Always use the dot-layer inside the main SVG (DL) via edgeGeom.
+  // This keeps the dot in the same coordinate space as the highlighted arrow
+  // in EL, so the arrow highlight is never lost or obscured by a separate SVG.
+  animateDotParametric(fromId,toId,duration,symbol,onDone);
+}
+
+function quadPt(t,sx,sy,cpx,cpy,ex,ey){const u=1-t;return{x:u*u*sx+2*u*t*cpx+t*t*ex,y:u*u*sy+2*u*t*cpy+t*t*ey};}
+function cubicPt(t,x1,y1,cp1x,cp1y,cp2x,cp2y,x2,y2){const u=1-t;return{x:u*u*u*x1+3*u*u*t*cp1x+3*u*t*t*cp2x+t*t*t*x2,y:u*u*u*y1+3*u*u*t*cp1y+3*u*t*t*cp2y+t*t*t*y2};}
+
+function animateDotParametric(fromId,toId,duration,symbol,onDone){
+  stopDot();
+  const geom=edgeGeom[`${fromId}|${toId}`]; if(!geom){if(onDone)onDone();return;}
+  const gc=mk('circle');gc.setAttribute('r','12');gc.setAttribute('fill','rgba(200,168,75,0.18)');gc.setAttribute('filter','url(#glow2)');DL.appendChild(gc);
+  const oc=mk('circle');oc.setAttribute('r','7');oc.setAttribute('fill','rgba(200,168,75,0.35)');DL.appendChild(oc);
+  const ic=mk('circle');ic.setAttribute('r','5');ic.setAttribute('fill','#c8a84b');ic.setAttribute('filter','url(#glow)');DL.appendChild(ic);
+  const sb=mk('rect');sb.setAttribute('width','20');sb.setAttribute('height','16');sb.setAttribute('rx','4');sb.setAttribute('fill','#111111');sb.setAttribute('stroke','#c8a84b');sb.setAttribute('stroke-width','1');DL.appendChild(sb);
+  const st=mk('text');st.setAttribute('text-anchor','middle');st.setAttribute('dy','0.35em');st.setAttribute('fill','#e8d090');st.setAttribute('font-family','JetBrains Mono, monospace');st.setAttribute('font-size','10');st.setAttribute('font-weight','700');st.textContent=symbol||'';DL.appendChild(st);
+  const startTime=performance.now();
+  function frame(now){const elapsed=now-startTime,raw=Math.min(elapsed/duration,1),t=raw<.5?4*raw*raw*raw:1-Math.pow(-2*raw+2,3)/2;let pt;if(geom.type==='quad')pt=quadPt(t,geom.sx,geom.sy,geom.cpx,geom.cpy,geom.ex,geom.ey);else pt=cubicPt(t,geom.x1,geom.y1,geom.cp1x,geom.cp1y,geom.cp2x,geom.cp2y,geom.x2,geom.y2);[gc,oc,ic].forEach(c=>{c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);});sb.setAttribute('x',pt.x-10);sb.setAttribute('y',pt.y-24);st.setAttribute('x',pt.x);st.setAttribute('y',pt.y-16);if(raw<1){dotAnim={raf:requestAnimationFrame(frame)};}else{DL.innerHTML='';dotAnim=null;if(onDone)onDone();}}
+  dotAnim={raf:requestAnimationFrame(frame)};
+}
+
+function updateCtrl(){
+  const running=simActive&&!simPaused;
+  document.getElementById('btn-run').disabled=simActive;document.getElementById('btn-init').disabled=simActive;
+  document.getElementById('btn-prev').disabled=!simActive||simIdx<=1;document.getElementById('btn-next').disabled=!simActive||simIdx>=simSteps.length;
+  document.getElementById('btn-pause').disabled=!simActive;
+  const pb=document.getElementById('btn-pause');
+  if(simPaused){pb.textContent='▶ Resume';pb.classList.remove('btn-ghost');pb.classList.add('btn-green');}
+  else{pb.textContent='⏸ Pause';pb.classList.remove('btn-green');pb.classList.add('btn-ghost');}
+}
+function updateStepCtr(){const el=document.getElementById('step-ctr');if(!simSteps.length){el.textContent='—';return;}el.textContent=`Step ${Math.max(0,simIdx)} / ${simSteps.length-1}`;}
+
+// ═══════════════════════════════════════════════
+// STRING BOX
+// ═══════════════════════════════════════════════
+function buildStrBox(str){
+  const box=document.getElementById('str-box'),csoBox=document.getElementById('cso-str-box'),overlay=document.getElementById('canvas-str-overlay');
+  overlay.classList.add('active');
+  if(!str.length){const eh='<span style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:.82rem">ε (empty string)</span>';box.innerHTML=eh;csoBox.innerHTML='<span style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:.82rem">ε</span>';return;}
+  box.innerHTML='';csoBox.innerHTML='';
+  str.split('').forEach((ch,i)=>{
+    const sp=document.createElement('span');sp.className='ch';sp.id=`ch-${i}`;sp.textContent=ch;box.appendChild(sp);
+    const sp2=document.createElement('span');sp2.className='ch';sp2.id=`cso-ch-${i}`;sp2.textContent=ch;csoBox.appendChild(sp2);
+  });
+}
+function updateStrBox(ci,len){
+  const str=document.getElementById('input-str').value;
+  for(let i=0;i<len;i++){
+    const el=document.getElementById(`ch-${i}`);
+    if(el){el.className='ch';el.innerHTML=str[i];if(i<ci)el.classList.add('done');if(i===ci){el.classList.add('active');el.innerHTML=`<span class="ch-ptr">▼</span>${str[i]}`;}}
+    const cel=document.getElementById(`cso-ch-${i}`);
+    if(cel){cel.className='ch';cel.innerHTML=str[i];if(i<ci)cel.classList.add('done');if(i===ci){cel.classList.add('active');cel.innerHTML=`<span class="ch-ptr">▼</span>${str[i]}`;}}
+  }
+}
+
+// ═══════════════════════════════════════════════
+// TRANSITION DISPLAY / LOG / RESULT
+// ═══════════════════════════════════════════════
+function updateTrVal(step){
+  const el=document.getElementById('tr-val'),csoEl=document.getElementById('cso-tr-val');let txt,col;
+  if(step.fn!==null&&step.fn!==undefined&&step.sym!==undefined){txt=`δ(${step.fn}, ${step.sym}) = ${step.to}`;col=step.dead?'var(--red)':'var(--accent)';}
+  else{txt=step.desc;col=step.final?(step.accepted?'var(--green)':'var(--red)'):'var(--text2)';}
+  el.textContent=txt;el.style.color=col;if(csoEl){csoEl.textContent=txt;csoEl.style.color=col;}
+}
+function clearLog(){document.getElementById('log-box').innerHTML='<span style="color:var(--muted)">—</span>';}
+function appendLog(step){
+  const box=document.getElementById('log-box');if(box.querySelector('span[style]'))box.innerHTML='';
+  box.querySelectorAll('.log-e.cur').forEach(e=>e.classList.remove('cur'));
+  const sp=document.createElement('span');sp.className='log-e '+(step.final?(step.accepted?'ok':'dead'):step.dead?'dead':'cur');sp.textContent=step.desc+'  ·  ';box.appendChild(sp);box.scrollLeft=box.scrollWidth;
+}
+function setResult(type){
+  const b=document.getElementById('result-badge');if(!type){b.className='result-badge';b.textContent='';return;}
+  b.className='result-badge '+type;b.textContent=type==='accepted'?'✓  ACCEPTED':'✗  REJECTED';
+}
+function onSpeedChange(){const v=parseInt(document.getElementById('speed').value);document.getElementById('spd-lbl').textContent=(v/850).toFixed(1)+'×';}
+
+// ═══════════════════════════════════════════════
+// CLEAR ALL
+// ═══════════════════════════════════════════════
+function clearAll(){
+  if(delMode)toggleDeleteMode();if(placeMode)togglePlaceMode();
+  states=[];transitions=[];nextId=0;alphabet.clear();renderAlphaChips();
+  resetSim();refreshUI();redraw();
+}
+
+// ═══════════════════════════════════════════════
+// REGEX → NFA (Thompson's Construction) → DFA
+// ═══════════════════════════════════════════════
+function regexLex(re){
+  let out='';
+  for(let i=0;i<re.length;i++){
+    const c=re[i];out+=c;
+    if(i+1<re.length){const n=re[i+1];const needConcat=!['+','('].includes(c)&&!['+','*',')',  '('].includes(n);if(needConcat)out+='·';}
+  }
+  return out;
+}
+function regexToPostfix(re){
+  const prec={'+':1,'·':2,'*':3};const output=[],stack=[];
+  for(const c of re){if(c==='('){stack.push(c);}else if(c===')'){while(stack.length&&stack[stack.length-1]!=='(')output.push(stack.pop());stack.pop();}else if(prec[c]!==undefined){while(stack.length&&stack[stack.length-1]!=='('&&(prec[stack[stack.length-1]]||0)>=prec[c])output.push(stack.pop());stack.push(c);}else output.push(c);}
+  while(stack.length)output.push(stack.pop());return output.join('');
+}
+let nfaStateCounter=0;
+function newNFAState(){return{id:nfaStateCounter++,trans:{}};}
+function addNFATrans(s,sym,t){if(!s.trans[sym])s.trans[sym]=[];if(!s.trans[sym].includes(t.id))s.trans[sym].push(t.id);}
+function thompsonBuild(postfix){
+  nfaStateCounter=0;const stateMap={};function reg(s){stateMap[s.id]=s;return s;}function ns(){return reg(newNFAState());}const stack=[];
+  for(const c of postfix){
+    if(c==='·'){const b=stack.pop(),a=stack.pop();addNFATrans(a.accept,'ε',b.start);stack.push({start:a.start,accept:b.accept});}
+    else if(c==='+'){const b=stack.pop(),a=stack.pop();const s=ns(),e=ns();addNFATrans(s,'ε',a.start);addNFATrans(s,'ε',b.start);addNFATrans(a.accept,'ε',e);addNFATrans(b.accept,'ε',e);stack.push({start:s,accept:e});}
+    else if(c==='*'){const a=stack.pop();const s=ns(),e=ns();addNFATrans(s,'ε',a.start);addNFATrans(s,'ε',e);addNFATrans(a.accept,'ε',a.start);addNFATrans(a.accept,'ε',e);stack.push({start:s,accept:e});}
+    else{const sym=(c==='ε')?'ε':c;const s=ns(),e=ns();addNFATrans(s,sym,e);stack.push({start:s,accept:e});}
+  }
+  if(!stack.length)throw new Error('Empty regex');
+  const{start,accept}=stack.pop();return{start,accept,states:stateMap};
+}
+function rawEpsClosure(stateMap,ids){const visited=new Set(ids),stack=[...ids];while(stack.length){const id=stack.pop();const st=stateMap[id];if(!st)continue;(st.trans['ε']||[]).forEach(tid=>{if(!visited.has(tid)){visited.add(tid);stack.push(tid);}});}return[...visited].sort((a,b)=>a-b);}
+function rawMove(stateMap,ids,sym){const result=new Set();ids.forEach(id=>{const st=stateMap[id];if(st)(st.trans[sym]||[]).forEach(tid=>result.add(tid));});return[...result];}
+function rawAlphabet(stateMap){const alpha=new Set();Object.values(stateMap).forEach(st=>{Object.keys(st.trans).forEach(sym=>{if(sym!=='ε')alpha.add(sym);});});return[...alpha];}
+function powersetDFA(nfa){
+  const{start,accept,states:stateMap}=nfa;const alpha=rawAlphabet(stateMap);const acceptId=accept.id;
+  const startSet=rawEpsClosure(stateMap,[start.id]);const setKey=arr=>[...arr].sort((a,b)=>a-b).join(',');
+  const dfaStates={},dfaTrans=[];let dfaId=0;const queue=[startSet];
+  const getOrCreate=ids=>{const k=setKey(ids);if(!dfaStates[k])dfaStates[k]={nfaIds:ids,dfaId:dfaId++,isAccept:ids.includes(acceptId)};return dfaStates[k];};
+  getOrCreate(startSet);const visited=new Set();
+  while(queue.length){const cur=queue.shift();const k=setKey(cur);if(visited.has(k))continue;visited.add(k);const curDFA=dfaStates[k];alpha.forEach(sym=>{const moved=rawMove(stateMap,cur,sym);const closed=rawEpsClosure(stateMap,moved);if(!closed.length)return;const nextDFA=getOrCreate(closed);dfaTrans.push({from:curDFA.dfaId,symbol:sym,to:nextDFA.dfaId});if(!visited.has(setKey(closed)))queue.push(closed);});}
+  return{dfaStates,dfaTrans,startKey:setKey(startSet)};
+}
+function layoutCircle(n,cx,cy,r){const coords=[];for(let i=0;i<n;i++){const angle=(2*Math.PI*i/n)-Math.PI/2;coords.push({x:cx+r*Math.cos(angle),y:cy+r*Math.sin(angle)});}return coords;}
+function buildFromRegex(targetMode){
+  const re=document.getElementById('regex-inp').value.trim();if(!re){alert('Please enter a regular expression');return;}let log=[];
+  try{
+    const lexed=regexLex(re),postfix=regexToPostfix(lexed);
+    log.push({label:'Lexed',val:lexed});log.push({label:'Postfix',val:postfix});
+    const nfa=thompsonBuild(postfix);log.push({label:'NFA states',val:Object.keys(nfa.states).length});
+    clearAll();const box=SVG.getBoundingClientRect();const cx=(box.width||700)/2,cy=(box.height||320)/2;
+    if(targetMode==='NFA'){
+      setMode('NFA');const allIds=Object.keys(nfa.states).map(Number).sort((a,b)=>a-b);const n=allIds.length;const radius=Math.min(cx,cy)*.78;const coords=layoutCircle(n,cx,cy,radius);
+      allIds.forEach((id,i)=>{addState(`s${id}`,coords[i].x,coords[i].y,id===nfa.start.id,id===nfa.accept.id);});
+      allIds.forEach(id=>{const st=nfa.states[id];Object.entries(st.trans).forEach(([sym,targets])=>{targets.forEach(tid=>{const fromS=states.find(s=>s.name===`s${id}`),toS=states.find(s=>s.name===`s${tid}`);if(fromS&&toS&&!transitions.find(t=>t.from===fromS.id&&t.symbol===sym&&t.to===toS.id))transitions.push({from:fromS.id,symbol:sym,to:toS.id});});});});
+      log.push({label:'Result',val:`NFA with ${states.length} states`});
+    } else {
+      setMode('DFA');const{dfaStates,dfaTrans}=powersetDFA(nfa);const entries=Object.values(dfaStates);const n=entries.length;const radius=Math.min(cx,cy)*.78;const coords=layoutCircle(n,cx,cy,radius);
+      entries.sort((a,b)=>(a.dfaId===0?-1:b.dfaId===0?1:a.dfaId-b.dfaId));
+      entries.forEach((ds,i)=>{addState(`D${ds.dfaId}`,coords[i].x,coords[i].y,ds.dfaId===0,ds.isAccept);});
+      dfaTrans.forEach(t=>{const fn=states.find(s=>s.name===`D${t.from}`),tn=states.find(s=>s.name===`D${t.to}`);if(fn&&tn&&!transitions.find(x=>x.from===fn.id&&x.symbol===t.symbol&&x.to===tn.id))transitions.push({from:fn.id,symbol:t.symbol,to:tn.id});});
+      log.push({label:'Result',val:`DFA with ${states.length} states`});
+    }
+    refreshUI();redraw();showRegexLog(`Built ${targetMode} from: ${re}`,log);
+  }catch(err){alert('Regex parse error: '+err.message);}
+}
+function showRegexLog(title,steps){
+  document.getElementById('rsm-title').textContent=title;const body=document.getElementById('rsm-body');body.innerHTML='';
+  steps.forEach(s=>{const d=document.createElement('div');d.className='rsm-step';d.innerHTML=`<b>${s.label}:</b> ${s.val}`;body.appendChild(d);});
+  document.getElementById('rsm').classList.add('open');
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+let toastTimer=null;
+function showToast(msg){
+  const el=document.getElementById('ttp-toast');el.textContent=msg;el.classList.add('show');
+  if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+// ═══════════════════════════════════════════════
+// NFA → DFA CONVERSION (Subset Construction)
+// ═══════════════════════════════════════════════
+let _pendingDFA = null; // stores the computed DFA result before user applies it
+
+function maybeShowNFABtn(){
+  const sec = document.getElementById('nfa-convert-sec');
+  if(!sec) return;
+  sec.style.display = (mode === 'NFA' && states.length > 0) ? '' : 'none';
+}
+
+// Epsilon-closure over the canvas NFA (uses global states/transitions)
+function canvasEpsClosure(ids){
+  const v = new Set(ids), stk = [...ids];
+  while(stk.length){
+    const id = stk.pop();
+    transitions.filter(t => t.from === id && (t.symbol === 'ε' || t.symbol === '')).forEach(t => {
+      if(!v.has(t.to)){ v.add(t.to); stk.push(t.to); }
+    });
+  }
+  return [...v].sort((a,b)=>a-b);
+}
+
+function canvasMove(ids, sym){
+  const res = new Set();
+  ids.forEach(id => {
+    transitions.filter(t => t.from === id && t.symbol === sym).forEach(t => res.add(t.to));
+  });
+  return [...res];
+}
+
+function canvasAlphabet(){
+  const a = new Set();
+  transitions.forEach(t => { if(t.symbol !== 'ε' && t.symbol !== '') a.add(t.symbol); });
+  return [...a].sort();
+}
+
+function convertNFAtoDFA(){
+  if(states.length === 0){ showToast('Draw an NFA first!'); return; }
+  const start = states.find(s => s.start);
+  if(!start){ showToast('No start state defined!'); return; }
+
+  const alpha = canvasAlphabet();
+  if(alpha.length === 0){ showToast('No transitions/alphabet symbols found!'); return; }
+
+  const setKey = arr => [...arr].sort((a,b)=>a-b).join(',');
+  const startSet = canvasEpsClosure([start.id]);
+  const dfaStateMap = {}; // key -> { dfaId, nfaIds, isStart, isAccept, name }
+  let dfaIdCounter = 0;
+  const queue = [startSet];
+  const dfaTrans = [];
+  const visited = new Set();
+
+  const getOrCreate = ids => {
+    const k = setKey(ids);
+    if(!dfaStateMap[k]){
+      const dfaId = dfaIdCounter++;
+      const nfaNames = ids.map(id => states.find(s=>s.id===id)?.name ?? '?');
+      const isAccept = ids.some(id => states.find(s=>s.id===id)?.accept);
+      const isStart = k === setKey(startSet);
+      dfaStateMap[k] = { dfaId, nfaIds: ids, nfaNames, isAccept, isStart, key: k, name: `D${dfaId}` };
+    }
+    return dfaStateMap[k];
+  };
+
+  getOrCreate(startSet);
+  while(queue.length){
+    const cur = queue.shift();
+    const k = setKey(cur);
+    if(visited.has(k)) continue;
+    visited.add(k);
+    const curDFA = dfaStateMap[k];
+    alpha.forEach(sym => {
+      const moved = canvasMove(cur, sym);
+      const closed = canvasEpsClosure(moved);
+      if(!closed.length) return; // dead state — skip (will show as — in table)
+      const nextDFA = getOrCreate(closed);
+      dfaTrans.push({ from: curDFA.dfaId, to: nextDFA.dfaId, symbol: sym, fromKey: k, toKey: setKey(closed) });
+      if(!visited.has(setKey(closed))) queue.push(closed);
+    });
+  }
+
+  _pendingDFA = { dfaStateMap, dfaTrans, alpha, nfaStateCount: states.length };
+  renderNFADFAModal(_pendingDFA);
+  const modal = document.getElementById('nfa-dfa-modal');
+  modal.style.display = 'flex';
+}
+
+function renderNFADFAModal(data){
+  const { dfaStateMap, dfaTrans, alpha, nfaStateCount } = data;
+  const entries = Object.values(dfaStateMap).sort((a,b)=>a.dfaId-b.dfaId);
+
+  // Stats
+  const stats = document.getElementById('ndm-stats');
+  const statItems = [
+    { label: 'NFA States', val: nfaStateCount, color: 'var(--accent)' },
+    { label: 'DFA States', val: entries.length, color: '#a78bfa' },
+    { label: 'Symbols', val: alpha.length, color: 'var(--cyan)' },
+    { label: 'Transitions', val: dfaTrans.length, color: 'var(--green)' },
+  ];
+  stats.innerHTML = statItems.map(s =>
+    `<div style="flex:1;padding:10px 14px;border-right:1px solid var(--border);text-align:center">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:1.15rem;font-weight:800;color:${s.color}">${s.val}</div>
+      <div style="font-size:.57rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:1px">${s.label}</div>
+    </div>`
+  ).join('').replace(/border-right:1px solid var\(--border\)(?=[^>]*>(?!.*border-right)[^<]*<\/div>[^<]*<\/div>[^<]*$)/,'border-right:none');
+
+  // Mapping table
+  const mb = document.getElementById('ndm-map-body');
+  mb.innerHTML = '';
+  entries.forEach(e => {
+    const tr = document.createElement('tr');
+    const flags = [];
+    if(e.isStart) flags.push(`<span style="font-size:.54rem;padding:1px 6px;border-radius:3px;background:var(--accent-dim);color:#93c5fd;font-weight:800">START</span>`);
+    if(e.isAccept) flags.push(`<span style="font-size:.54rem;padding:1px 6px;border-radius:3px;background:var(--green-dim);color:#86efac;font-weight:800">ACCEPT</span>`);
+    tr.innerHTML = `
+      <td style="padding:5px 8px;color:var(--accent);font-weight:700;border-bottom:1px solid rgba(28,37,64,0.5)">${e.name}</td>
+      <td style="padding:5px 8px;color:var(--text2);border-bottom:1px solid rgba(28,37,64,0.5)">{${e.nfaNames.join(', ')}}</td>
+      <td style="padding:5px 8px;text-align:center;border-bottom:1px solid rgba(28,37,64,0.5)">${flags.join(' ') || '<span style="color:var(--muted)">—</span>'}</td>
+    `;
+    mb.appendChild(tr);
+  });
+
+  // Transition table
+  const thead = document.getElementById('ndm-trans-head');
+  const tbody = document.getElementById('ndm-trans-body');
+  thead.innerHTML = '';
+  tbody.innerHTML = '';
+
+  const hRow = document.createElement('tr');
+  const th0 = document.createElement('th');
+  th0.textContent = 'State'; th0.style.cssText = 'text-align:left;padding:5px 8px;color:var(--muted);font-size:.6rem;letter-spacing:.1em;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;white-space:nowrap';
+  hRow.appendChild(th0);
+  alpha.forEach(sym => {
+    const th = document.createElement('th');
+    th.textContent = sym; th.style.cssText = 'padding:5px 10px;color:var(--cyan);font-size:.65rem;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;text-align:center;white-space:nowrap';
+    hRow.appendChild(th);
+  });
+  thead.appendChild(hRow);
+
+  entries.forEach(e => {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td');
+    const flags = (e.isStart ? '→' : '') + (e.isAccept ? ' ◎' : '');
+    td0.innerHTML = `<span style="color:var(--accent);font-weight:700">${e.name}</span>${flags ? `<span style="font-size:.58rem;color:var(--muted);margin-left:4px">${flags.trim()}</span>` : ''}`;
+    td0.style.cssText = 'padding:5px 8px;border-bottom:1px solid rgba(28,37,64,0.5);white-space:nowrap';
+    tr.appendChild(td0);
+    alpha.forEach(sym => {
+      const td = document.createElement('td');
+      const t = dfaTrans.find(t => t.from === e.dfaId && t.symbol === sym);
+      const target = t ? Object.values(dfaStateMap).find(d=>d.dfaId===t.to)?.name ?? '?' : null;
+      td.textContent = target || '—';
+      td.style.cssText = `padding:5px 10px;text-align:center;border-bottom:1px solid rgba(28,37,64,0.5);color:${target ? 'var(--text2)' : 'var(--muted)'};font-style:${target ? 'normal' : 'italic'}`;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function closeNFADFAModal(){
+  document.getElementById('nfa-dfa-modal').style.display = 'none';
+  _pendingDFA = null;
+}
+
+function applyNFAtoDFAConversion(){
+  if(!_pendingDFA){ closeNFADFAModal(); return; }
+  const { dfaStateMap, dfaTrans } = _pendingDFA;
+  const entries = Object.values(dfaStateMap).sort((a,b)=>a.dfaId-b.dfaId);
+
+  clearAll();
+  setMode('DFA');
+
+  const box = SVG.getBoundingClientRect();
+  const cx = (box.width || 700) / 2, cy = (box.height || 320) / 2;
+  const n = entries.length;
+  const radius = Math.min(cx, cy) * 0.78;
+  const coords = layoutCircle(n, cx, cy, radius);
+
+  entries.forEach((ds, i) => {
+    addState(ds.name, coords[i].x, coords[i].y, ds.isStart, ds.isAccept);
+  });
+
+  dfaTrans.forEach(t => {
+    const fn = states.find(s => s.name === `D${t.from}`);
+    const tn = states.find(s => s.name === `D${t.to}`);
+    if(fn && tn && !transitions.find(x => x.from===fn.id && x.symbol===t.symbol && x.to===tn.id)){
+      transitions.push({ from: fn.id, symbol: t.symbol, to: tn.id });
+    }
+  });
+
+  refreshUI(); redraw();
+  closeNFADFAModal();
+  showToast(`✓ DFA loaded — ${entries.length} states, ${dfaTrans.length} transitions`);
+}
+
+// ═══════════════════════════════════════════════
+// Close popups on outside click
+document.addEventListener('mousedown',e=>{
+  const modal = document.getElementById('nfa-dfa-modal');
+  if(modal && modal.style.display !== 'none' && !modal.firstElementChild.contains(e.target)) closeNFADFAModal();
+  const tie=document.getElementById('tie-popup');
+  const ac=document.getElementById('tie-autocomplete');
+  const sympop=document.getElementById('sym-editor-popup');
+  if(tie.classList.contains('open')&&!tie.contains(e.target))closeTIE();
+  if(!ac.contains(e.target))ac.classList.remove('open');
+  if(sympop.classList.contains('open')&&!sympop.contains(e.target))closeSymEditor();
+},true);
+
+// ═══════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════
+window.addEventListener('resize',()=>redraw());
+updateQGPreview();
+updateCtrl();
+// Start with a simple 3-state, 2-symbol example
+setTimeout(()=>{
+  quickGenerate();
+  // Mark q0 as start
+  states[0].start=true;
+  refreshUI();redraw();
+},120);
+</script>
+</body>
+</html>
